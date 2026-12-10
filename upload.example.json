@@ -1,0 +1,18 @@
+{
+  "channel": "pov",
+  "video": "final.mp4",
+  "title": "Tiêu đề video (tối đa 100 ký tự)",
+  "descriptionFile": "mo-ta.txt",
+  "tags": ["tag 1", "tag 2"],
+  "thumbnail": "thumbnail.jpg",
+  "privacy": "private",
+  "publishAt": "2026-12-12 19:00",
+  "playlist": "",
+  "language": "vi",
+  "categoryId": "24",
+  "madeForKids": false,
+  "syntheticMedia": true,
+  "notifySubscribers": true,
+  "captions": [],
+  "autoUpload": false
+}

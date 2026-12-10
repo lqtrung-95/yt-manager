@@ -1,0 +1,108 @@
+# YouTube Manager
+
+Tool chạy trên máy của bạn để xem số liệu tất cả kênh YouTube ở một chỗ và upload video bằng YouTube API thay cho upload tay.
+
+- Không cần cài thêm thư viện: máy chủ chỉ dùng Node.js 18 có sẵn ở `C:\Program Files\nodejs`. Giao diện đã được build sẵn trong `web\dist`.
+- Chỉ chạy trên máy này (`http://127.0.0.1:5177`). Token của các kênh lưu ở `data\tokens\`, **không chia sẻ thư mục `data` và file `client_secret*.json` cho ai**.
+
+## Chạy
+
+Nhấp đúp **`START.bat`**. Trình duyệt sẽ mở `http://127.0.0.1:5177`. Giữ cửa sổ đen mở trong lúc dùng (đóng = tắt tool).
+
+## Kết nối kênh (làm 1 lần cho mỗi kênh)
+
+1. Vào **Cài đặt → + Kết nối kênh**.
+2. Đăng nhập Gmail sở hữu kênh, **chọn đúng kênh**. Brand Account hiện như một tài khoản riêng trong danh sách.
+3. Google báo “Google chưa xác minh ứng dụng này” → bấm **Nâng cao → Đi tới … (không an toàn)**, tích **tất cả** các ô quyền → Tiếp tục.
+4. Quay về tool, đặt **alias** ngắn cho kênh (vd `pov`, `tamlinh`, `phatminh`). Alias này dùng trong `upload.json`.
+
+Lặp lại cho từng kênh. Một Gmail có nhiều kênh thì bấm “Kết nối kênh” nhiều lần, mỗi lần chọn một kênh.
+
+## Xem số liệu
+
+- **Tổng quan**: sub, view, giờ xem, doanh thu 28 ngày của tất cả kênh, so với 28 ngày trước đó.
+- **Trang kênh**: biểu đồ view / phút xem / doanh thu theo ngày, sub tăng giảm, nguồn traffic, top video, video mới đăng.
+- Tự làm mới mỗi 6 giờ khi tool đang chạy (đổi trong Cài đặt). YouTube Analytics thường trễ 1–2 ngày.
+
+## Tạo upload.json tự động từ các studio (tab “Studio → upload”)
+
+Tool đọc thẳng các thư mục studio trong `D:\Youtube` và gói đăng mà các skill đã xuất ra (`05-PACKAGE-*.md`, `05-TIEU-DE-*`, `UPLOAD-YOUTUBE.md`, `*_youtube_title_description.txt`, `upload-info.txt`, `youtube-*.txt`). Từ đó tool lấy:
+
+- **Tiêu đề**: nếu tên file video trùng một phương án trong gói thì lấy phương án đó (giữ dấu câu), không thì lấy phương án được đánh dấu ⭐ / ★ / “nên dùng” / “khuyên dùng”. Bạn sửa hoặc chọn tiêu đề khác ngay trong ô tiêu đề trước khi tạo.
+- **Mô tả, tag, playlist, bình luận ghim, giờ đăng** (Flag Frenzy có `POST:`). Gói không có mục tag thì lấy hashtag.
+- **Thumbnail**: ưu tiên `thumbnail.png/jpg`, rồi file có `NEW/MOI`, `-A`. File > 2MB được tự chuyển sang `…-youtube.jpg` bằng ffmpeg có sẵn trong `D:\Youtube\squirrel-explains`.
+- **Phụ đề** `.srt` (bật/tắt theo studio). Mỗi file phụ đề tốn 400 unit quota, tập 9 thứ tiếng ≈ 3.600 unit.
+
+Các studio đã khai báo sẵn: tâm linh, POV, Phát Minh, Invented, Tiền Kể Chuyện, Pocket Legions, High Ground Files (terrain), Money Multiverse, self-improvement, Japan-Health, Flag Frenzy, Chinese Glow, Gia đình chữ Hán, truyện tiếng Trung (Anna), Nam's Tokyo Share House.
+
+Cách dùng:
+1. Kết nối kênh trong Cài đặt. Ở tab Studio, chọn **Kênh** cho từng studio (hoặc đặt alias kênh trùng alias gợi ý: `tamlinh`, `pov`, `phatminh`, `invented`, `tienkechuyen`, `pocketlegions`, `highground`, `moneymultiverse`, `voiceinside`, `jphealth`, `flagfrenzy`, `chineseglow`, `hanziviet`, `anna`, `learnjapanese`).
+2. Bấm **Quét lại**. Tập nào có tiêu đề trùng video đã có trên kênh sẽ hiện **Đã có trên kênh** và bị khoá, để không đăng trùng.
+3. Chọn các tập mới, kiểm tra tiêu đề, bấm **Tạo upload.json**. File được ghi cạnh video. Sau đó sang tab **Upload** để upload.
+
+Đường dẫn của từng studio nằm trong `data\studios.json`. Studio mới hoặc đổi cấu trúc thư mục thì sửa file này (`root`, `episodes`, `videoDirs`, `extraDirs`).
+
+## Upload bằng upload.json
+
+Trong thư mục của mỗi tập (thư mục có file video), tạo file `upload.json` (mẫu: `upload.example.json`):
+
+```json
+{
+  "channel": "pov",
+  "video": "final.mp4",
+  "title": "Tiêu đề video",
+  "descriptionFile": "mo-ta.txt",
+  "tags": ["tag 1", "tag 2"],
+  "thumbnail": "thumbnail.jpg",
+  "privacy": "private",
+  "publishAt": "2026-12-12 19:00",
+  "language": "vi",
+  "categoryId": "24",
+  "syntheticMedia": true
+}
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `channel` | alias / ID kênh `UC…` / tên kênh |
+| `video` | file video (bỏ trống nếu thư mục chỉ có 1 video) |
+| `title` hoặc `titleFile` | tối đa 100 ký tự, không có `<` `>` |
+| `description` hoặc `descriptionFile` | tối đa 5000 byte |
+| `tags` | mảng hoặc chuỗi cách nhau dấu phẩy (tổng ≤ 500 ký tự) |
+| `thumbnail` | jpg/png ≤ 2MB (kênh phải xác minh số điện thoại) |
+| `privacy` | `private` / `unlisted` / `public` |
+| `publishAt` | hẹn giờ công khai, mặc định giờ Việt Nam; video để private đến giờ đó |
+| `playlist` / `playlistName` | ID playlist `PL…`, hoặc tên playlist đã có trên kênh |
+| `audioLanguage` | ngôn ngữ âm thanh nếu khác ngôn ngữ tiêu đề (vd `zh-Hans`) |
+| `pinnedComment` | chỉ để nhắc: API không ghim được bình luận, bạn tự đăng và ghim |
+| `categoryId` | 1 Phim & hoạt hình, 22 Con người & blog, 24 Giải trí, 27 Giáo dục, 28 Khoa học & công nghệ |
+| `language` | `vi`, `en`, `ja`, `ko`, `zh-Hans`… |
+| `madeForKids` | `true` nếu nội dung cho trẻ em |
+| `syntheticMedia` | `true` nếu có nội dung AI giống thật (khai báo của YouTube) |
+| `captions` | `[{"file":"sub.en.srt","language":"en","name":"English"}]` - mỗi file tốn 400 unit quota |
+| `autoUpload` | `true` để tool tự upload khi bật “Tự upload” trong Cài đặt |
+
+Vào tab **Upload** → **Quét lại** → bấm **Upload** từng tập hoặc chọn nhiều tập rồi bấm **Upload đã chọn**. Upload xong, tool ghi `upload.result.json` (link video) cạnh file video nên sẽ không upload trùng. Rớt mạng giữa chừng thì bấm Upload lại, tool chạy tiếp từ chỗ dừng.
+
+Thư mục được quét mặc định: `D:\Youtube` (sửa trong Cài đặt).
+
+## Giới hạn cần biết
+
+- **Project chưa audit → video bị khoá riêng tư.** Mọi video upload qua API của project chưa được YouTube duyệt đều bị đặt riêng tư, kể cả khi ghi `public` / `publishAt`. Muốn đăng công khai hoặc hẹn giờ thật thì nộp form *YouTube API Services – Audit and Quota Extension*. Trước khi nộp cần thêm trang chủ + privacy policy ở Google Cloud → Google Auth Platform → Branding.
+- **Quota** (theo project, dùng chung cho mọi kênh): 100 lượt upload/ngày + 10.000 unit/ngày cho các API khác. Quota reset vào 0h giờ Mỹ (khoảng 14–15h giờ Việt Nam).
+- YouTube vẫn có giới hạn số video upload/ngày riêng của từng kênh.
+
+## Cấu trúc
+
+```
+yt-manager/
+  START.bat               chạy tool
+  server.js, lib/         máy chủ (OAuth, số liệu, upload)
+  web/dist/               giao diện đã build
+  web/src/                mã React (sửa rồi chạy: cd web && npm install && npm run build)
+  config.json             cài đặt (tự tạo)
+  data/                   token, số liệu, nhật ký upload (tự tạo)
+  client_secret_*.json    OAuth client của bạn
+```
+
+Google Cloud project: `crown-clothing-60347` (YouTube Data API v3 + YouTube Analytics API, OAuth client Desktop “YouTube Manager Desktop”).

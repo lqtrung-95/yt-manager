@@ -1,0 +1,27 @@
+async function request(method, url, body) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || `Lỗi HTTP ${res.status}`);
+  return json;
+}
+
+export const api = {
+  state: () => request('GET', '/api/state'),
+  channels: () => request('GET', '/api/channels'),
+  channel: (id) => request('GET', `/api/channels/${id}`),
+  refresh: (id) => request('POST', `/api/channels/${id}/refresh`),
+  refreshAll: () => request('POST', '/api/refresh-all'),
+  updateChannel: (id, patch) => request('POST', `/api/channels/${id}`, patch),
+  removeChannel: (id) => request('DELETE', `/api/channels/${id}`),
+  saveConfig: (patch) => request('POST', '/api/config', patch),
+  uploads: () => request('GET', '/api/uploads'),
+  scan: () => request('POST', '/api/uploads/scan'),
+  startUploads: (ids) => request('POST', '/api/uploads/start', { ids }),
+  cancelUpload: (id) => request('POST', `/api/uploads/${id}/cancel`),
+  openFolder: (id) => request('POST', `/api/uploads/${id}/open`),
+  uploadLog: () => request('GET', '/api/uploads/log')
+};

@@ -1,0 +1,324 @@
+'use strict';
+// YouTube Manager - máy chủ chạy trên máy của bạn (chỉ nghe 127.0.0.1).
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { exec } = require('child_process');
+
+const config = require('./lib/config');
+const google = require('./lib/google');
+const stats = require('./lib/stats');
+const uploader = require('./lib/uploader');
+const quota = require('./lib/quota');
+const studios = require('./lib/studios');
+const { ROOT, ensureDir, dataPath } = require('./lib/store');
+
+process.removeAllListeners('warning'); // ẩn cảnh báo "fetch is experimental" của Node 18
+
+const cfg = config.load();
+ensureDir(dataPath('tokens'));
+const WEB = path.join(ROOT, 'web', 'dist');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json'
+};
+
+function send(res, code, body, headers = {}) {
+  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
+  res.writeHead(code, {
+    'Content-Type': isObj ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...headers
+  });
+  res.end(isObj ? JSON.stringify(body) : body);
+}
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (c) => {
+      data += c;
+      if (data.length > 1e6) req.destroy();
+    });
+    req.on('end', () => {
+      try {
+        resolve(data ? JSON.parse(data) : {});
+      } catch (e) {
+        resolve({});
+      }
+    });
+  });
+}
+
+function htmlPage(title, message, ok) {
+  return `<!doctype html><meta charset="utf-8"><title>${title}</title>
+<body style="font-family:system-ui,sans-serif;background:#f6f6f4;display:grid;place-items:center;height:100vh;margin:0">
+<div style="background:#fff;padding:32px 40px;border-radius:12px;max-width:520px;box-shadow:0 2px 12px #0001">
+<h2 style="margin:0 0 12px;color:${ok ? '#0a7a2f' : '#b42318'}">${title}</h2><p style="line-height:1.5">${message}</p>
+<p><a href="/#/settings">Quay lại YouTube Manager</a></p></div>
+${ok ? '<script>setTimeout(()=>location.href="/#/settings",2500)</script>' : ''}</body>`;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function channelSummary(ch) {
+  const s = stats.readStats(ch.id);
+  return {
+    ...ch,
+    refreshing: stats.isRunning(ch.id),
+    stats: s
+      ? {
+          fetchedAt: s.fetchedAt,
+          failedAt: s.failedAt || null,
+          range: s.range,
+          channel: s.channel,
+          totals: s.totals,
+          prevTotals: s.prevTotals,
+          daily: s.daily,
+          errors: s.errors,
+          lastVideo: (s.recentVideos || [])[0] || null
+        }
+      : null
+  };
+}
+
+async function route(req, res) {
+  const url = new URL(req.url, `http://127.0.0.1:${cfg.port}`);
+  const p = url.pathname;
+  const m = req.method;
+
+  // ---------- OAuth ----------
+  if (p === '/auth/start') {
+    try {
+      return send(res, 302, '', { Location: google.buildAuthUrl() });
+    } catch (e) {
+      return send(res, 400, htmlPage('Chưa kết nối được', escapeHtml(e.message), false), { 'Content-Type': 'text/html; charset=utf-8' });
+    }
+  }
+  if (p === '/oauth/callback') {
+    try {
+      const ch = await google.handleCallback(Object.fromEntries(url.searchParams));
+      stats.refreshChannel(ch.id).catch(() => {});
+      return send(
+        res,
+        200,
+        htmlPage('Đã kết nối kênh', `Kênh <b>${escapeHtml(ch.title)}</b> đã được kết nối. Đang tải số liệu...`, true),
+        { 'Content-Type': 'text/html; charset=utf-8' }
+      );
+    } catch (e) {
+      return send(res, 400, htmlPage('Kết nối thất bại', escapeHtml(e.message), false), { 'Content-Type': 'text/html; charset=utf-8' });
+    }
+  }
+
+  // ---------- API ----------
+  if (p === '/api/state' && m === 'GET') {
+    const secret = config.findClientSecret();
+    return send(res, 200, {
+      config: config.get(),
+      clientSecret: secret.ok ? { ok: true, file: secret.file, type: secret.type, projectId: secret.projectId } : secret,
+      redirectUri: `http://127.0.0.1:${cfg.port}/oauth/callback`,
+      quota: quota.today(),
+      channels: google.listChannels().length,
+      uploaderBusy: uploader.isBusy()
+    });
+  }
+  if (p === '/api/config' && m === 'POST') {
+    const body = await readBody(req);
+    const next = config.update(body);
+    schedule();
+    return send(res, 200, next);
+  }
+  if (p === '/api/channels' && m === 'GET') {
+    return send(res, 200, google.listChannels().map(channelSummary));
+  }
+  if (p === '/api/refresh-all' && m === 'POST') {
+    const results = await stats.refreshAll();
+    return send(res, 200, results);
+  }
+  let mm = p.match(/^\/api\/channels\/([\w-]+)$/);
+  if (mm) {
+    const id = mm[1];
+    const ch = google.getChannel(id);
+    if (!ch) return send(res, 404, { error: 'Không có kênh này' });
+    if (m === 'GET') {
+      return send(res, 200, { ...ch, refreshing: stats.isRunning(id), stats: stats.readStats(id), history: stats.readHistory(id) });
+    }
+    if (m === 'POST') {
+      const body = await readBody(req);
+      const patch = { id };
+      if (typeof body.alias === 'string') {
+        const alias = body.alias.trim().toLowerCase();
+        const clash = google.listChannels().find((c) => c.id !== id && (c.alias || '').toLowerCase() === alias);
+        if (clash && alias) return send(res, 400, { error: `Alias "${alias}" đang dùng cho kênh ${clash.title}` });
+        patch.alias = alias;
+      }
+      if (typeof body.note === 'string') patch.note = body.note;
+      return send(res, 200, google.upsertChannel(patch));
+    }
+    if (m === 'DELETE') {
+      google.removeChannel(id);
+      return send(res, 200, { ok: true });
+    }
+  }
+  mm = p.match(/^\/api\/channels\/([\w-]+)\/refresh$/);
+  if (mm && m === 'POST') {
+    try {
+      return send(res, 200, await stats.refreshChannel(mm[1]));
+    } catch (e) {
+      return send(res, 500, { error: e.message });
+    }
+  }
+
+  if (p === '/api/uploads' && m === 'GET') {
+    if (!uploader.getLastScan()) uploader.scan();
+    return send(res, 200, { jobs: uploader.listJobs(), lastScan: uploader.getLastScan(), quota: quota.today() });
+  }
+  if (p === '/api/uploads/scan' && m === 'POST') {
+    return send(res, 200, uploader.scan());
+  }
+  if (p === '/api/uploads/start' && m === 'POST') {
+    const body = await readBody(req);
+    return send(res, 200, { added: uploader.enqueue(body.ids || []) });
+  }
+  if (p === '/api/uploads/log' && m === 'GET') {
+    return send(res, 200, uploader.readLog());
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/cancel$/);
+  if (mm && m === 'POST') return send(res, 200, { ok: uploader.cancel(mm[1]) });
+  mm = p.match(/^\/api\/uploads\/(\w+)\/thumb$/);
+  if (mm && m === 'GET') {
+    const j = uploader.findJob(mm[1]);
+    if (!j || !j.thumbnail || !fs.existsSync(j.thumbnail)) return send(res, 404, 'no thumb');
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(j.thumbnail).toLowerCase()] || 'image/jpeg', 'Cache-Control': 'no-store' });
+    return fs.createReadStream(j.thumbnail).pipe(res);
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/open$/);
+  if (mm && m === 'POST') {
+    const j = uploader.findJob(mm[1]);
+    if (j && process.platform === 'win32') exec(`explorer "${j.folder}"`);
+    return send(res, 200, { ok: !!j });
+  }
+
+  // ---------- Studio ----------
+  if (p === '/api/studios' && m === 'GET') {
+    return send(res, 200, studios.getLastScan() || { at: null, studios: [] });
+  }
+  if (p === '/api/studios/scan' && m === 'POST') {
+    try {
+      return send(res, 200, await studios.scanAll());
+    } catch (e) {
+      return send(res, 500, { error: e.message });
+    }
+  }
+  if (p === '/api/studios/generate' && m === 'POST') {
+    const body = await readBody(req);
+    const results = await studios.generate(body.ids || [], { overwrite: !!body.overwrite, titles: body.titles || {} });
+    uploader.scan();
+    return send(res, 200, { results, scan: await studios.scanAll() });
+  }
+  mm = p.match(/^\/api\/studios\/([\w-]+)$/);
+  if (mm && m === 'POST') {
+    try {
+      const body = await readBody(req);
+      return send(res, 200, studios.updateProfile(mm[1], body));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  mm = p.match(/^\/api\/studios\/thumb$/);
+  if (mm && m === 'GET') {
+    const f = url.searchParams.get('path') || '';
+    const root = path.resolve(config.get().youtubeRoot);
+    const abs = path.resolve(f);
+    if (!abs.startsWith(root) || !/\.(png|jpe?g)$/i.test(abs) || !fs.existsSync(abs)) return send(res, 404, 'no');
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(abs).toLowerCase()] || 'image/png', 'Cache-Control': 'max-age=300' });
+    return fs.createReadStream(abs).pipe(res);
+  }
+
+  if (p.startsWith('/api/')) return send(res, 404, { error: 'Không có API này' });
+
+  // ---------- Giao diện ----------
+  let file = path.join(WEB, decodeURIComponent(p));
+  if (!file.startsWith(WEB) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(WEB, 'index.html');
+  if (!fs.existsSync(file)) return send(res, 500, 'Thiếu thư mục web/dist');
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+}
+
+// ---------- Lịch tự động ----------
+let refreshTimer = null;
+let autoTimer = null;
+function schedule() {
+  const c = config.get();
+  clearInterval(refreshTimer);
+  clearInterval(autoTimer);
+  if (c.refreshHours > 0) {
+    refreshTimer = setInterval(() => stats.refreshAll().catch(() => {}), c.refreshHours * 3600 * 1000);
+  }
+  if (c.autoUploadMinutes > 0) {
+    autoTimer = setInterval(() => {
+      try {
+        uploader.autoTick();
+      } catch (e) {
+        console.error('Tự upload lỗi:', e.message);
+      }
+    }, c.autoUploadMinutes * 60 * 1000);
+  }
+}
+
+function staleChannels() {
+  const hours = config.get().refreshHours || 6;
+  return google.listChannels().filter((ch) => {
+    const s = stats.readStats(ch.id);
+    return !s || !s.fetchedAt || Date.now() - new Date(s.fetchedAt).getTime() > hours * 3600 * 1000;
+  });
+}
+
+const server = http.createServer((req, res) => {
+  route(req, res).catch((e) => {
+    console.error(e);
+    if (!res.headersSent) send(res, 500, { error: e.message });
+  });
+});
+
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') {
+    console.log(`Cổng ${cfg.port} đang được dùng - có thể YouTube Manager đã mở sẵn. Mở http://127.0.0.1:${cfg.port}`);
+    if (process.argv.includes('--open') && process.platform === 'win32') exec(`start "" http://127.0.0.1:${cfg.port}`);
+    setTimeout(() => process.exit(0), 3000);
+  } else {
+    console.error(e);
+    process.exit(1);
+  }
+});
+
+server.listen(cfg.port, '127.0.0.1', () => {
+  const url = `http://127.0.0.1:${cfg.port}`;
+  console.log('==============================================');
+  console.log(' YouTube Manager dang chay tai ' + url);
+  console.log(' Giu cua so nay mo trong luc dung tool.');
+  console.log('==============================================');
+  const secret = config.findClientSecret();
+  if (!secret.ok) console.log('CANH BAO: ' + secret.error);
+  schedule();
+  uploader.scan();
+  const stale = staleChannels();
+  if (stale.length) {
+    console.log(`Dang lam moi so lieu ${stale.length} kenh...`);
+    (async () => {
+      for (const ch of stale) await stats.refreshChannel(ch.id).catch((e) => console.log(`  ${ch.title}: ${e.message}`));
+      console.log('Lam moi xong.');
+    })();
+  }
+  if (process.argv.includes('--open') && process.platform === 'win32') exec(`start "" ${url}`);
+});

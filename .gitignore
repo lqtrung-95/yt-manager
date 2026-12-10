@@ -1,0 +1,11 @@
+# Bí mật & dữ liệu riêng - KHÔNG commit
+data/
+client_secret*.json
+config.json
+_install/
+
+# Build / phụ thuộc
+web/node_modules/
+*.tmp
+.DS_Store
+Thumbs.db

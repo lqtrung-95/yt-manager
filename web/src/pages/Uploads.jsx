@@ -1,0 +1,262 @@
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../api';
+import { bytes, dateTime, pct } from '../format';
+import { Banner, StatusBadge } from '../components/ui';
+
+const EXAMPLE = `{
+  "channel": "pov",
+  "video": "final.mp4",
+  "title": "Tiêu đề video",
+  "descriptionFile": "mo-ta.txt",
+  "tags": ["tag 1", "tag 2"],
+  "thumbnail": "thumbnail.jpg",
+  "privacy": "private",
+  "publishAt": "2026-12-12 19:00",
+  "playlist": "PLxxxxxxxx",
+  "language": "vi",
+  "categoryId": "24",
+  "madeForKids": false,
+  "syntheticMedia": true,
+  "captions": [{ "file": "sub.en.srt", "language": "en", "name": "English" }],
+  "autoUpload": false
+}`;
+
+export default function Uploads({ state }) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+  const [filter, setFilter] = useState('todo');
+  const [selected, setSelected] = useState(new Set());
+  const [open, setOpen] = useState(null);
+  const [showHelp, setShowHelp] = useState(false);
+  const timer = useRef(null);
+
+  async function load() {
+    try {
+      setData(await api.uploads());
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+  useEffect(() => {
+    load();
+    timer.current = setInterval(load, 2000);
+    return () => clearInterval(timer.current);
+  }, []);
+
+  async function scan() {
+    setErr('');
+    try {
+      await api.scan();
+      load();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+  async function start(ids) {
+    setErr('');
+    try {
+      const r = await api.startUploads(ids);
+      if (!r.added.length) setErr('Không có job nào hợp lệ để upload');
+      setSelected(new Set());
+      load();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
+  if (!data) return <div className="page">Đang quét thư mục…</div>;
+  const jobs = data.jobs;
+  const counts = jobs.reduce((m, j) => ({ ...m, [j.status]: (m[j.status] || 0) + 1 }), {});
+  const shown = jobs.filter((j) => (filter === 'all' ? true : filter === 'done' ? j.status === 'done' : j.status !== 'done'));
+  const readyIds = shown.filter((j) => ['ready', 'error'].includes(j.status)).map((j) => j.id);
+  const q = data.quota;
+
+  function toggle(id) {
+    const n = new Set(selected);
+    n.has(id) ? n.delete(id) : n.add(id);
+    setSelected(n);
+  }
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Upload</h1>
+          <div className="muted">
+            Quét {state.config.watchFolders.join(', ') || '(chưa có thư mục)'} · lần cuối {data.lastScan ? dateTime(data.lastScan.at) : '–'} · quota hôm nay:{' '}
+            {q.uploads}/{q.uploadsLimit} lượt upload, ~{q.units}/{q.unitsLimit} unit
+          </div>
+        </div>
+        <div className="right row">
+          <button className="btn ghost" onClick={() => setShowHelp(!showHelp)}>
+            Cách tạo upload.json
+          </button>
+          <button className="btn ghost" onClick={scan}>
+            Quét lại
+          </button>
+          <button className="btn" disabled={!selected.size} onClick={() => start([...selected])}>
+            Upload {selected.size || ''} đã chọn
+          </button>
+        </div>
+      </div>
+
+      <Banner kind="warn">
+        Project API chưa qua audit của YouTube: video upload bằng API sẽ bị <b>khoá ở chế độ riêng tư</b>, kể cả khi đặt public hoặc hẹn giờ. Hiện tại nên dùng để
+        upload nháp. Sau khi audit được duyệt thì đăng công khai và hẹn giờ mới hoạt động.
+      </Banner>
+      {data.lastScan && data.lastScan.missingFolders && data.lastScan.missingFolders.length > 0 && (
+        <Banner kind="error">Không thấy thư mục: {data.lastScan.missingFolders.join(', ')} - sửa trong Cài đặt.</Banner>
+      )}
+      {err && <Banner kind="error">{err}</Banner>}
+
+      {showHelp && (
+        <div className="card help">
+          <h2>Tạo file upload.json trong thư mục tập</h2>
+          <p>
+            Đặt file <code>upload.json</code> cạnh file video (đường dẫn trong file tính từ thư mục đó). Tool tự quét các thư mục theo dõi, kiểm tra lỗi, rồi upload
+            khi bạn bấm. Upload xong sẽ ghi <code>upload.result.json</code> bên cạnh để không upload trùng.
+          </p>
+          <pre>{EXAMPLE}</pre>
+          <ul className="small">
+            <li>
+              <b>channel</b>: alias kênh (xem trong Cài đặt), ID kênh <code>UC…</code> hoặc tên kênh.
+            </li>
+            <li>
+              <b>video</b>: bỏ trống nếu thư mục chỉ có 1 file video. <b>title</b> tối đa 100 ký tự, không có &lt; &gt;. Có thể dùng <b>titleFile</b> (lấy dòng đầu)
+              / <b>descriptionFile</b> thay cho chữ trực tiếp.
+            </li>
+            <li>
+              <b>publishAt</b>: giờ Việt Nam nếu không ghi múi giờ; video sẽ ở chế độ riêng tư rồi tự công khai đúng giờ (cần project đã audit).
+            </li>
+            <li>
+              <b>syntheticMedia</b>: khai báo nội dung tạo bằng AI/chỉnh sửa giống thật. <b>categoryId</b>: 22 Con người & blog, 24 Giải trí, 27 Giáo dục, 1 Phim &
+              hoạt hình.
+            </li>
+            <li>
+              <b>captions</b>: mỗi file phụ đề tốn 400 unit quota. <b>autoUpload</b>: true để tool tự upload khi bật “Tự upload” trong Cài đặt.
+            </li>
+          </ul>
+        </div>
+      )}
+
+      <div className="toolbar">
+        {[
+          ['todo', `Chưa upload (${jobs.length - (counts.done || 0)})`],
+          ['done', `Đã upload (${counts.done || 0})`],
+          ['all', `Tất cả (${jobs.length})`]
+        ].map(([k, l]) => (
+          <button key={k} className={`chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>
+            {l}
+          </button>
+        ))}
+        {readyIds.length > 0 && (
+          <button className="chip" onClick={() => setSelected(new Set(readyIds))}>
+            Chọn tất cả sẵn sàng ({readyIds.length})
+          </button>
+        )}
+      </div>
+
+      {!shown.length ? (
+        <div className="empty card">
+          {jobs.length ? 'Không có mục nào trong bộ lọc này.' : 'Chưa thấy file upload.json nào trong các thư mục theo dõi. Bấm “Cách tạo upload.json”.'}
+        </div>
+      ) : (
+        <div className="jobs">
+          {shown.map((j) => (
+            <div key={j.id} className={`card job ${open === j.id ? 'open' : ''}`}>
+              <div className="job-row">
+                <input
+                  type="checkbox"
+                  disabled={!['ready', 'error'].includes(j.status)}
+                  checked={selected.has(j.id)}
+                  onChange={() => toggle(j.id)}
+                  aria-label="Chọn"
+                />
+                <div className="job-thumb">{j.thumbnail ? <img src={`/api/uploads/${j.id}/thumb`} alt="" /> : <span>Không có thumbnail</span>}</div>
+                <div className="job-main" onClick={() => setOpen(open === j.id ? null : j.id)}>
+                  <div className="job-title">{j.title || <i className="muted">(chưa có tiêu đề)</i>}</div>
+                  <div className="muted small">
+                    {j.channelTitle || <span className="err">{j.channelRef || 'chưa ghi kênh'}</span>} · {j.folderName} · {bytes(j.videoSize)} ·{' '}
+                    {j.publishAt ? `hẹn ${dateTime(j.publishAt)}` : { public: 'công khai', unlisted: 'không công khai', private: 'riêng tư' }[j.privacy]}
+                    {j.autoUpload ? ' · tự upload' : ''}
+                  </div>
+                  {j.status === 'uploading' && j.live && (
+                    <div className="progress">
+                      <div className="progress-bar" style={{ width: pct(j.live.progress, 1) }} />
+                      <span>
+                        {j.live.phase} · {pct(j.live.progress, 1)} · {bytes(j.live.bytesSent)}/{bytes(j.live.total)}
+                        {j.live.speed ? ` · ${(j.live.speed / 1024 / 1024).toFixed(1)} MB/s` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {j.problems.length > 0 && <div className="err small">{j.problems.join(' · ')}</div>}
+                  {j.error && <div className="err small">Lỗi: {j.error}{j.resumable ? ' (upload lại sẽ chạy tiếp từ chỗ dừng)' : ''}</div>}
+                  {j.result && (
+                    <div className="small">
+                      <a href={j.result.url} target="_blank" rel="noreferrer">
+                        {j.result.url}
+                      </a>{' '}
+                      ·{' '}
+                      <a href={j.result.studio} target="_blank" rel="noreferrer">
+                        Studio ↗
+                      </a>{' '}
+                      · {dateTime(j.result.uploadedAt)}
+                      {j.result.warnings && j.result.warnings.map((w) => <div key={w} className="warn-text">{w}</div>)}
+                    </div>
+                  )}
+                </div>
+                <div className="job-actions">
+                  <StatusBadge status={j.status} />
+                  {['ready', 'error'].includes(j.status) && (
+                    <button className="btn small" onClick={() => start([j.id])}>
+                      Upload
+                    </button>
+                  )}
+                  {['queued', 'uploading'].includes(j.status) && (
+                    <button className="btn ghost small" onClick={() => api.cancelUpload(j.id).then(load)}>
+                      Huỷ
+                    </button>
+                  )}
+                  <button className="btn ghost small" onClick={() => api.openFolder(j.id)} title={j.folder}>
+                    Mở thư mục
+                  </button>
+                </div>
+              </div>
+              {open === j.id && (
+                <div className="job-detail small">
+                  <div>
+                    <b>File:</b> {j.videoPath}
+                  </div>
+                  <div>
+                    <b>Tag:</b> {j.tags.join(', ') || '–'}
+                  </div>
+                  <div>
+                    <b>Playlist:</b> {j.playlist || '–'} · <b>Danh mục:</b> {j.categoryId} · <b>Ngôn ngữ:</b> {j.language || '–'} · <b>Cho trẻ em:</b>{' '}
+                    {j.madeForKids ? 'có' : 'không'} · <b>Nội dung AI:</b> {j.syntheticMedia === null ? 'không khai báo' : j.syntheticMedia ? 'có' : 'không'}
+                  </div>
+                  {j.captions.length > 0 && (
+                    <div>
+                      <b>Phụ đề:</b> {j.captions.map((c) => `${c.language} (${c.file})`).join(', ')}
+                    </div>
+                  )}
+                  {(j.playlistName || j.playlist) && (
+                    <div>
+                      <b>Playlist:</b> {j.playlistName || j.playlist}
+                    </div>
+                  )}
+                  {j.pinnedComment && (
+                    <div>
+                      <b>Bình luận ghim (tự đăng tay):</b> {j.pinnedComment}
+                    </div>
+                  )}
+                  {j.warnings.length > 0 && <div className="warn-text">{j.warnings.join(' · ')}</div>}
+                  <pre className="desc">{j.description || '(không có mô tả)'}</pre>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

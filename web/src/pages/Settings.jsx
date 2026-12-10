@@ -1,0 +1,172 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import { ago } from '../format';
+import { Avatar, Banner } from '../components/ui';
+
+export default function Settings({ state, channels, reload }) {
+  const [folders, setFolders] = useState(state.config.watchFolders.join('\n'));
+  const [refreshHours, setRefreshHours] = useState(state.config.refreshHours);
+  const [autoMin, setAutoMin] = useState(state.config.autoUploadMinutes);
+  const [depth, setDepth] = useState(state.config.scanMaxDepth);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    setFolders(state.config.watchFolders.join('\n'));
+  }, [state.config.watchFolders.join('|')]);
+
+  async function save() {
+    setErr('');
+    try {
+      await api.saveConfig({
+        watchFolders: folders.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+        refreshHours: Number(refreshHours),
+        autoUploadMinutes: Number(autoMin),
+        scanMaxDepth: Number(depth)
+      });
+      setMsg('Đã lưu cài đặt');
+      setTimeout(() => setMsg(''), 2500);
+      reload();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
+  const secret = state.clientSecret;
+  return (
+    <div className="page">
+      <h1>Cài đặt</h1>
+      {err && <Banner kind="error">{err}</Banner>}
+      {msg && <Banner kind="ok">{msg}</Banner>}
+
+      <div className="card">
+        <div className="card-head">
+          <h2>Kênh đã kết nối ({channels.length})</h2>
+          <a className="btn" href="/auth/start">
+            + Kết nối kênh
+          </a>
+        </div>
+        {!secret.ok ? (
+          <Banner kind="error">{secret.error}</Banner>
+        ) : (
+          <p className="muted small">
+            OAuth client: <code>{secret.file}</code> ({secret.type === 'desktop' ? 'Desktop' : 'Web'}, project {secret.projectId}). Bấm “Kết nối kênh”, đăng nhập đúng
+            Gmail và <b>chọn đúng kênh</b> (Brand Account hiện như một tài khoản riêng). Nếu Google báo “ứng dụng chưa được xác minh”, bấm <i>Nâng cao → Đi tới …</i> và
+            tích đủ các quyền.
+          </p>
+        )}
+        {channels.length > 0 && (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kênh</th>
+                  <th>Alias (dùng trong upload.json)</th>
+                  <th>Kết nối</th>
+                  <th>Trạng thái</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {channels.map((c) => (
+                  <ChannelRow key={c.id} c={c} reload={reload} setErr={setErr} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <h2>Thư mục theo dõi upload</h2>
+        <p className="muted small">Mỗi dòng một thư mục. Tool quét tìm file upload.json trong các thư mục này (sâu tối đa {depth} cấp).</p>
+        <textarea rows={4} value={folders} onChange={(e) => setFolders(e.target.value)} spellCheck={false} />
+        <div className="form-row">
+          <label>
+            Độ sâu quét
+            <input type="number" min={1} max={12} value={depth} onChange={(e) => setDepth(e.target.value)} />
+          </label>
+          <label>
+            Tự làm mới số liệu mỗi (giờ, 0 = tắt)
+            <input type="number" min={0} max={168} value={refreshHours} onChange={(e) => setRefreshHours(e.target.value)} />
+          </label>
+          <label>
+            Tự upload job có "autoUpload": true mỗi (phút, 0 = tắt)
+            <input type="number" min={0} max={1440} value={autoMin} onChange={(e) => setAutoMin(e.target.value)} />
+          </label>
+        </div>
+        <button className="btn" onClick={save}>
+          Lưu cài đặt
+        </button>
+      </div>
+
+      <div className="card">
+        <h2>Quota hôm nay (theo giờ Mỹ, reset khoảng 14–15h giờ VN)</h2>
+        <p>
+          Upload: <b>{state.quota.uploads}</b> / {state.quota.uploadsLimit} lượt · Các API khác: ~<b>{state.quota.units}</b> / {state.quota.unitsLimit} unit (ước tính từ
+          tool này).
+        </p>
+        <p className="muted small">
+          Thumbnail 50 unit, thêm playlist 50 unit, mỗi file phụ đề 400 unit, làm mới số liệu khoảng 3 unit / kênh. Số chính xác xem ở Google Cloud Console → APIs &
+          Services → YouTube Data API v3 → Quotas.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ChannelRow({ c, reload, setErr }) {
+  const [alias, setAlias] = useState(c.alias || '');
+  const dirty = alias !== (c.alias || '');
+  async function saveAlias() {
+    try {
+      await api.updateChannel(c.id, { alias });
+      reload();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+  async function remove() {
+    if (!window.confirm(`Ngắt kết nối kênh ${c.title}? Token của kênh này sẽ bị xoá khỏi tool (kênh trên YouTube không bị ảnh hưởng).`)) return;
+    await api.removeChannel(c.id);
+    reload();
+  }
+  return (
+    <tr>
+      <td>
+        <div className="ch-head">
+          <Avatar src={c.thumbnail} title={c.title} size={32} />
+          <div>
+            <div>{c.title}</div>
+            <div className="muted small">{c.id}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <div className="row">
+          <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="vd: pov" className="alias" />
+          {dirty && (
+            <button className="btn small" onClick={saveAlias}>
+              Lưu
+            </button>
+          )}
+        </div>
+      </td>
+      <td className="small">{ago(c.reconnectedAt || c.connectedAt)}</td>
+      <td>
+        {c.needsReconnect ? (
+          <a className="badge st-error" href="/auth/start" title={c.lastError}>
+            Cần kết nối lại
+          </a>
+        ) : (
+          <span className="badge st-done">Hoạt động</span>
+        )}
+      </td>
+      <td className="r">
+        <button className="btn ghost small" onClick={remove}>
+          Ngắt kết nối
+        </button>
+      </td>
+    </tr>
+  );
+}

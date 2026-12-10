@@ -1,0 +1,9 @@
+{
+  "name": "yt-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Quan ly nhieu kenh YouTube: so lieu + upload bang API",
+  "main": "server.js",
+  "scripts": { "start": "node server.js --open", "build-web": "cd web && npm install && npm run build" },
+  "engines": { "node": ">=18" }
+}
