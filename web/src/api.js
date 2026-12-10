@@ -1,8 +1,8 @@
 async function request(method, url, body) {
   const res = await fetch(url, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined
+    headers: { 'Content-Type': 'application/json' },
+    body: method === 'GET' ? undefined : JSON.stringify(body || {})
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || `Lỗi HTTP ${res.status}`);

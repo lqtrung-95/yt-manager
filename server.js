@@ -3,7 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { exec } = require('child_process');
+const { exec, execFile } = require('child_process');
 
 const config = require('./lib/config');
 const google = require('./lib/google');
@@ -92,10 +92,30 @@ function channelSummary(ch) {
   };
 }
 
+// Chặn trang web lạ gọi vào tool (CSRF) và tấn công DNS rebinding:
+// - Host phải là 127.0.0.1 / localhost
+// - Yêu cầu thay đổi dữ liệu (POST/DELETE) phải gửi từ chính giao diện tool (Origin đúng) và là JSON
+function allowed(req) {
+  const okHosts = [`127.0.0.1:${cfg.port}`, `localhost:${cfg.port}`];
+  if (!okHosts.includes(String(req.headers.host || '').toLowerCase())) return 'Host không hợp lệ';
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    const origin = req.headers.origin;
+    const okOrigins = okHosts.map((h) => `http://${h}`);
+    if (process.env.YTM_DEV) okOrigins.push('http://localhost:5173', 'http://127.0.0.1:5173'); // npm run dev trong web/
+    if (origin && !okOrigins.includes(origin.toLowerCase())) return 'Origin không hợp lệ';
+    if (!origin && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') return 'Yêu cầu từ trang khác';
+    const ct = String(req.headers['content-type'] || '');
+    if (req.url.startsWith('/api/') && !ct.startsWith('application/json')) return 'Thiếu Content-Type JSON';
+  }
+  return null;
+}
+
 async function route(req, res) {
   const url = new URL(req.url, `http://127.0.0.1:${cfg.port}`);
   const p = url.pathname;
   const m = req.method;
+  const bad = allowed(req);
+  if (bad) return send(res, 403, { error: `Từ chối: ${bad}` });
 
   // ---------- OAuth ----------
   if (p === '/auth/start') {
@@ -222,7 +242,7 @@ async function route(req, res) {
   mm = p.match(/^\/api\/uploads\/(\w+)\/open$/);
   if (mm && m === 'POST') {
     const j = uploader.findJob(mm[1]);
-    if (j && process.platform === 'win32') exec(`explorer "${j.folder}"`);
+    if (j && process.platform === 'win32') execFile('explorer.exe', [j.folder], () => {});
     return send(res, 200, { ok: !!j });
   }
 
@@ -267,7 +287,7 @@ async function route(req, res) {
 
   // ---------- Giao diện ----------
   let file = path.join(WEB, decodeURIComponent(p));
-  if (!file.startsWith(WEB) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(WEB, 'index.html');
+  if (!file.startsWith(WEB + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(WEB, 'index.html');
   if (!fs.existsSync(file)) return send(res, 500, 'Thiếu thư mục web/dist');
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(res);

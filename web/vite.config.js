@@ -5,9 +5,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'http://127.0.0.1:5177',
-      '/auth': 'http://127.0.0.1:5177',
-      '/oauth': 'http://127.0.0.1:5177'
+      // chạy máy chủ với YTM_DEV=1 để cho phép Origin của trang dev
+      '/api': { target: 'http://127.0.0.1:5177', changeOrigin: true },
+      '/auth': { target: 'http://127.0.0.1:5177', changeOrigin: true },
+      '/oauth': { target: 'http://127.0.0.1:5177', changeOrigin: true }
     }
   }
 });

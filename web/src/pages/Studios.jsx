@@ -3,7 +3,7 @@ import { bytes, dateTime } from '../format';
 import { Banner } from '../components/ui';
 
 async function call(method, url, body) {
-  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || `Lỗi HTTP ${res.status}`);
   return json;
