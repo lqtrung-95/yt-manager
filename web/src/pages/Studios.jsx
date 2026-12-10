@@ -9,11 +9,79 @@ async function call(method, url, body) {
   return json;
 }
 
+function MatchInfo({ e, s, save }) {
+  const m = e.match;
+  const link = m && m.videoId ? `https://studio.youtube.com/video/${m.videoId}/edit` : null;
+  const how = { auto: 'tự khớp theo tiêu đề', manual: 'bạn đã đánh dấu', tool: 'upload bằng tool' };
+  if (e.state === 'uploaded' || e.state === 'on-channel') {
+    return (
+      <div className="match ok small">
+        ✓ Đã lên kênh{m && m.title ? <> là “{link ? <a href={link} target="_blank" rel="noreferrer">{m.title}</a> : m.title}”</> : ''}
+        {m && (
+          <span className="muted">
+            {' '}
+            ({how[m.how] || ''}
+            {m.score ? `, giống ${m.score}%` : ''}
+            {m.privacy && m.privacy !== 'public' ? `, ${m.privacy === 'private' ? 'riêng tư' : 'không công khai'}` : ''})
+          </span>
+        )}
+        {m && m.how === 'auto' && (
+          <button className="link-btn small muted" onClick={() => save({ rejectMatch: { ep: e.relName, videoId: m.videoId } })}>
+            Không phải video này
+          </button>
+        )}
+        {m && m.how === 'manual' && (
+          <button className="link-btn small muted" onClick={() => save({ unmarkPosted: e.relName })}>
+            Bỏ đánh dấu
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (e.state === 'maybe') {
+    return (
+      <div className="match maybe small">
+        Có thể là video “{link ? <a href={link} target="_blank" rel="noreferrer">{m.title}</a> : m.title}” trên kênh (giống {m.score}%).{' '}
+        <button className="btn small" onClick={() => save({ markPosted: { ep: e.relName, videoId: m.videoId } })}>
+          Đúng, đã đăng
+        </button>{' '}
+        <button className="btn ghost small" onClick={() => save({ rejectMatch: { ep: e.relName, videoId: m.videoId } })}>
+          Không phải
+        </button>
+      </div>
+    );
+  }
+  if (!e.video || !['new', 'invalid', 'has-json'].includes(e.state)) return null;
+  // chưa khớp: cho chọn tay video trên kênh
+  return (
+    <div className="match small">
+      <span className="muted">Đã đăng tay rồi? </span>
+      <select
+        value=""
+        onChange={(ev) => {
+          if (!ev.target.value) return;
+          save({ markPosted: { ep: e.relName, videoId: ev.target.value === '__none' ? null : ev.target.value } });
+        }}
+      >
+        <option value="">Chọn video tương ứng trên kênh…</option>
+        {(s.unmatchedVideos || []).map((v) => (
+          <option key={v.id} value={v.id}>
+            {v.title.slice(0, 90)}
+            {v.privacy && v.privacy !== 'public' ? ' (riêng tư)' : ''}
+          </option>
+        ))}
+        <option value="__none">— Đã đăng nhưng không có trong danh sách —</option>
+      </select>
+    </div>
+  );
+}
+
 const STATE = {
   new: ['Chưa có upload.json', 'st-ready'],
   invalid: ['Cần sửa', 'st-invalid'],
   'has-json': ['Đã có upload.json', 'st-queued'],
   'on-channel': ['Đã có trên kênh', 'st-done'],
+  maybe: ['Có thể đã đăng?', 'st-queued'],
   uploaded: ['Đã upload', 'st-done'],
   'no-video': ['Chưa dựng xong', '']
 };
@@ -131,7 +199,8 @@ export default function Studios({ channels }) {
         const hiddenCount = s.episodes.length - visible.length;
         const counts = visible.reduce((m, e) => ({ ...m, [e.state]: (m[e.state] || 0) + 1 }), {});
         const eps = s.episodes.filter((e) => (showHiddenEps || !e.hidden) && (showDone || e.hidden || !['on-channel', 'uploaded', 'no-video'].includes(e.state)));
-        const isOpen = open[s.id] ?? (counts.new || 0) > 0;
+        const posted = (counts['on-channel'] || 0) + (counts.uploaded || 0);
+        const isOpen = open[s.id] ?? ((counts.new || 0) > 0 || (counts.maybe || 0) > 0);
         const ready = visible.filter((e) => e.state === 'new');
         return (
           <div key={s.id} className="card">
@@ -141,9 +210,10 @@ export default function Studios({ channels }) {
               </button>
               <span className="muted small">{s.root}</span>
               <span className="small">
+                {counts.maybe ? <span className="badge st-queued">{counts.maybe} cần xác nhận</span> : null}{' '}
                 {counts.new ? <span className="badge st-ready">{counts.new} mới</span> : null} {counts['has-json'] ? <span className="badge st-queued">{counts['has-json']} có json</span> : null}{' '}
                 {counts.invalid ? <span className="badge st-invalid">{counts.invalid} cần sửa</span> : null}{' '}
-                {counts['on-channel'] || counts.uploaded ? <span className="badge st-done">{(counts['on-channel'] || 0) + (counts.uploaded || 0)} đã lên kênh</span> : null}{' '}
+                {posted ? <span className="badge st-done">{posted} đã lên kênh</span> : null}{' '}
                 {counts['no-video'] ? <span className="badge">{counts['no-video']} chưa dựng</span> : null}{' '}
                 {hiddenCount ? <span className="badge">{hiddenCount} tập ẩn</span> : null}
               </span>
@@ -181,6 +251,12 @@ export default function Studios({ channels }) {
               </div>
             )}
             {s.channelError && <div className="err small">Không đọc được danh sách video của kênh: {s.channelError}</div>}
+            {s.channelVideoCount !== null && s.channelVideoCount !== undefined && (
+              <div className="muted small">
+                Kênh {s.channelTitle} có {s.channelVideoCount} video (kể cả riêng tư / hẹn giờ) · {posted} tập đã ghép với video trên kênh
+                {s.unmatchedVideos && s.unmatchedVideos.length ? ` · ${s.unmatchedVideos.length} video trên kênh không thuộc tập nào trong thư mục` : ''}
+              </div>
+            )}
             {isOpen && (
               <div className="eps">
                 {ready.length > 0 && (
@@ -238,7 +314,8 @@ export default function Studios({ channels }) {
                             </div>
                           </>
                         )}
-                        {[...(e.problems || []), ...(e.notes || [])].length > 0 && (
+                        <MatchInfo e={e} s={s} save={(patch) => saveProfile(s.id, patch)} />
+                        {[...(e.problems || []), ...(e.notes || [])].length > 0 && !['on-channel', 'uploaded', 'maybe'].includes(e.state) && (
                           <div className={`small ${e.problems.length ? 'err' : 'warn-text'}`}>{[...e.problems, ...e.notes].join(' · ')}</div>
                         )}
                         {e.description && (

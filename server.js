@@ -215,7 +215,7 @@ async function route(req, res) {
   }
   if (p === '/api/studios/scan' && m === 'POST') {
     try {
-      return send(res, 200, await studios.scanAll());
+      return send(res, 200, await studios.scanAll({ force: true }));
     } catch (e) {
       return send(res, 500, { error: e.message });
     }

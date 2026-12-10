@@ -35,6 +35,18 @@ Tool đọc thẳng các thư mục studio trong `D:\Youtube` và gói đăng m�
 
 Các studio đã khai báo sẵn: tâm linh, POV, Phát Minh, Invented, Tiền Kể Chuyện, Pocket Legions, High Ground Files (terrain), Money Multiverse, self-improvement, Japan-Health, Flag Frenzy, Chinese Glow, Gia đình chữ Hán, truyện tiếng Trung (Anna), Nam's Tokyo Share House.
 
+### Tool biết tập nào đã lên kênh bằng cách nào
+
+Theo thứ tự ưu tiên:
+1. **Upload bằng tool**: có `upload.result.json` cạnh video → *Đã upload*.
+2. **Bạn đánh dấu tay**: chọn video tương ứng trong ô “Đã đăng tay rồi?” hoặc bấm “Đúng, đã đăng” → lưu trong `data\studios.json` (`posted`).
+3. **Tự khớp tiêu đề** với toàn bộ video của kênh (kể cả riêng tư / hẹn giờ). Tool so tiêu đề nên dùng, mọi phương án trong gói đăng và tên file video (bỏ dấu, hoa thường, dấu câu). Phần đuôi sau dấu `|` được bỏ qua khi so, nên `… | Truyện Ma` và `… | Truyện Ma Dân Gian` vẫn khớp. Mỗi video trên kênh chỉ ghép với 1 tập.
+   - giống ≥ 75% → **Đã có trên kênh** (bấm “Không phải video này” nếu sai)
+   - 45–75% → **Có thể đã đăng?** → bạn bấm “Đúng, đã đăng” hoặc “Không phải”
+   - dưới 45% → coi là chưa đăng. Nếu bạn đã đổi hẳn tiêu đề trên YouTube thì chọn tay.
+
+Studio chưa gắn với kênh đã kết nối thì không đối chiếu được (tool tự gắn nếu tên studio trùng tên kênh).
+
 Cách dùng:
 1. Kết nối kênh trong Cài đặt. Ở tab Studio, chọn **Kênh** cho từng studio (hoặc đặt alias kênh trùng alias gợi ý: `tamlinh`, `pov`, `phatminh`, `invented`, `tienkechuyen`, `pocketlegions`, `highground`, `moneymultiverse`, `voiceinside`, `jphealth`, `flagfrenzy`, `chineseglow`, `hanziviet`, `anna`, `learnjapanese`).
 2. Bấm **Quét lại**. Tập nào có tiêu đề trùng video đã có trên kênh sẽ hiện **Đã có trên kênh** và bị khoá, để không đăng trùng.

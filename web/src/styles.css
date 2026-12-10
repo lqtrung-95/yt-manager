@@ -853,3 +853,23 @@ details summary {
   flex-direction: column;
   gap: 8px;
 }
+
+.match {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.match.ok {
+  color: var(--good);
+}
+.match.maybe {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.match select {
+  max-width: 520px;
+  font-size: 12px;
+}
