@@ -94,6 +94,8 @@ Trong thư mục của mỗi tập (thư mục có file video), tạo file `uplo
 | `captions` | `[{"file":"sub.en.srt","language":"en","name":"English"}]` - mỗi file tốn 400 unit quota |
 | `autoUpload` | `true` để tool tự upload khi bật “Tự upload” trong Cài đặt |
 
+Tab **Upload** cũng đối chiếu với video trên kênh theo cùng quy tắc như tab Studio. Job nào đã có trên kênh hiện **Đã có trên kênh** và không upload được. Bấm **Đánh dấu xong** (hoặc *Đánh dấu N video đã có trên kênh là xong*) thì tool ghi `upload.result.json` cạnh video để lần sau khỏi đối chiếu lại. Bấm **Không phải** nếu tool khớp nhầm. Upload.json tạo từ tab Studio tự dùng kênh bạn đã chọn cho studio, kể cả khi alias kênh khác alias gợi ý.
+
 Vào tab **Upload** → **Quét lại** → bấm **Upload** từng tập hoặc chọn nhiều tập rồi bấm **Upload đã chọn**. Upload xong, tool ghi `upload.result.json` (link video) cạnh file video nên sẽ không upload trùng. Rớt mạng giữa chừng thì bấm Upload lại, tool chạy tiếp từ chỗ dừng.
 
 Thư mục được quét mặc định: `D:\Youtube` (sửa trong Cài đặt).

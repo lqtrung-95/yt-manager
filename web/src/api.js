@@ -23,5 +23,7 @@ export const api = {
   startUploads: (ids) => request('POST', '/api/uploads/start', { ids }),
   cancelUpload: (id) => request('POST', `/api/uploads/${id}/cancel`),
   openFolder: (id) => request('POST', `/api/uploads/${id}/open`),
-  uploadLog: () => request('GET', '/api/uploads/log')
+  uploadLog: () => request('GET', '/api/uploads/log'),
+  markDone: (id, videoId) => request('POST', `/api/uploads/${id}/mark-done`, { videoId }),
+  rejectMatch: (id, videoId) => request('POST', `/api/uploads/${id}/reject-match`, { videoId })
 };

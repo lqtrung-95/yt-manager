@@ -180,11 +180,13 @@ async function route(req, res) {
   }
 
   if (p === '/api/uploads' && m === 'GET') {
-    if (!uploader.getLastScan()) uploader.scan();
+    if (!uploader.getLastScan()) await uploader.scan();
     return send(res, 200, { jobs: uploader.listJobs(), lastScan: uploader.getLastScan(), quota: quota.today() });
   }
   if (p === '/api/uploads/scan' && m === 'POST') {
-    return send(res, 200, uploader.scan());
+    // quét studio trước (nếu chưa) để dùng chung kết quả đối chiếu kênh, kể cả đánh dấu tay
+    if (!studios.getLastScan()) await studios.scanAll().catch(() => {});
+    return send(res, 200, await uploader.scan());
   }
   if (p === '/api/uploads/start' && m === 'POST') {
     const body = await readBody(req);
@@ -192,6 +194,21 @@ async function route(req, res) {
   }
   if (p === '/api/uploads/log' && m === 'GET') {
     return send(res, 200, uploader.readLog());
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/mark-done$/);
+  if (mm && m === 'POST') {
+    try {
+      const body = await readBody(req);
+      return send(res, 200, uploader.markDone(mm[1], body.videoId));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/reject-match$/);
+  if (mm && m === 'POST') {
+    const body = await readBody(req);
+    uploader.rejectMatch(mm[1], body.videoId);
+    return send(res, 200, { ok: true });
   }
   mm = p.match(/^\/api\/uploads\/(\w+)\/cancel$/);
   if (mm && m === 'POST') return send(res, 200, { ok: uploader.cancel(mm[1]) });
@@ -223,8 +240,9 @@ async function route(req, res) {
   if (p === '/api/studios/generate' && m === 'POST') {
     const body = await readBody(req);
     const results = await studios.generate(body.ids || [], { overwrite: !!body.overwrite, titles: body.titles || {} });
-    uploader.scan();
-    return send(res, 200, { results, scan: await studios.scanAll() });
+    const scan = await studios.scanAll();
+    await uploader.scan();
+    return send(res, 200, { results, scan });
   }
   mm = p.match(/^\/api\/studios\/([\w-]+)$/);
   if (mm && m === 'POST') {
@@ -268,7 +286,7 @@ function schedule() {
   if (c.autoUploadMinutes > 0) {
     autoTimer = setInterval(() => {
       try {
-        uploader.autoTick();
+        uploader.autoTick().catch((e) => console.error('Tự upload lỗi:', e.message));
       } catch (e) {
         console.error('Tự upload lỗi:', e.message);
       }
@@ -311,7 +329,7 @@ server.listen(cfg.port, '127.0.0.1', () => {
   const secret = config.findClientSecret();
   if (!secret.ok) console.log('CANH BAO: ' + secret.error);
   schedule();
-  uploader.scan();
+  uploader.scan().catch(() => {});
   const stale = staleChannels();
   if (stale.length) {
     console.log(`Dang lam moi so lieu ${stale.length} kenh...`);

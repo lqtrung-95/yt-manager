@@ -34,9 +34,11 @@ const STATUS = {
   ready: ['Sẵn sàng', 'st-ready'],
   queued: ['Đang chờ', 'st-queued'],
   uploading: ['Đang upload', 'st-uploading'],
-  done: ['Đã upload', 'st-done'],
+  done: ['Đã lên kênh', 'st-done'],
   error: ['Lỗi', 'st-error'],
-  invalid: ['Cần sửa', 'st-invalid']
+  invalid: ['Cần sửa', 'st-invalid'],
+  'on-channel': ['Đã có trên kênh', 'st-done'],
+  maybe: ['Có thể đã đăng?', 'st-queued']
 };
 
 export function StatusBadge({ status }) {

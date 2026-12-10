@@ -67,8 +67,21 @@ export default function Uploads({ state }) {
   if (!data) return <div className="page">Đang quét thư mục…</div>;
   const jobs = data.jobs;
   const counts = jobs.reduce((m, j) => ({ ...m, [j.status]: (m[j.status] || 0) + 1 }), {});
-  const shown = jobs.filter((j) => (filter === 'all' ? true : filter === 'done' ? j.status === 'done' : j.status !== 'done'));
+  const isPosted = (j) => j.status === 'done' || j.status === 'on-channel';
+  const shown = jobs.filter((j) => (filter === 'all' ? true : filter === 'done' ? isPosted(j) : !isPosted(j)));
   const readyIds = shown.filter((j) => ['ready', 'error'].includes(j.status)).map((j) => j.id);
+  const onChannel = jobs.filter((j) => j.status === 'on-channel');
+
+  async function markAll() {
+    setErr('');
+    try {
+      for (const j of onChannel) await api.markDone(j.id);
+      await api.scan();
+      load();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
   const q = data.quota;
 
   function toggle(id) {
@@ -141,14 +154,19 @@ export default function Uploads({ state }) {
 
       <div className="toolbar">
         {[
-          ['todo', `Chưa upload (${jobs.length - (counts.done || 0)})`],
-          ['done', `Đã upload (${counts.done || 0})`],
+          ['todo', `Chưa upload (${jobs.filter((j) => !isPosted(j)).length})`],
+          ['done', `Đã lên kênh (${jobs.filter(isPosted).length})`],
           ['all', `Tất cả (${jobs.length})`]
         ].map(([k, l]) => (
           <button key={k} className={`chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>
             {l}
           </button>
         ))}
+        {onChannel.length > 0 && (
+          <button className="chip" title="Ghi upload.result.json cạnh các video này để chúng không hiện là chưa upload nữa" onClick={markAll}>
+            Đánh dấu {onChannel.length} video đã có trên kênh là xong
+          </button>
+        )}
         {readyIds.length > 0 && (
           <button className="chip" onClick={() => setSelected(new Set(readyIds))}>
             Chọn tất cả sẵn sàng ({readyIds.length})
@@ -191,6 +209,21 @@ export default function Uploads({ state }) {
                   )}
                   {j.problems.length > 0 && <div className="err small">{j.problems.join(' · ')}</div>}
                   {j.error && <div className="err small">Lỗi: {j.error}{j.resumable ? ' (upload lại sẽ chạy tiếp từ chỗ dừng)' : ''}</div>}
+                  {j.match && ['on-channel', 'maybe'].includes(j.status) && (
+                    <div className={`match small ${j.status === 'maybe' ? 'maybe' : 'ok'}`}>
+                      {j.status === 'maybe' ? 'Có thể đã đăng là' : '✓ Đã có trên kênh:'} “
+                      <a href={`https://studio.youtube.com/video/${j.match.videoId}/edit`} target="_blank" rel="noreferrer">
+                        {j.match.title}
+                      </a>
+                      ”{j.match.score ? <span className="muted"> (giống {j.match.score}%)</span> : <span className="muted"> (theo tab Studio)</span>}
+                      <button className="btn small" onClick={() => api.markDone(j.id, j.match.videoId).then(load)}>
+                        {j.status === 'maybe' ? 'Đúng, đã đăng' : 'Đánh dấu xong'}
+                      </button>
+                      <button className="btn ghost small" onClick={() => api.rejectMatch(j.id, j.match.videoId).then(() => api.scan()).then(load)}>
+                        Không phải
+                      </button>
+                    </div>
+                  )}
                   {j.result && (
                     <div className="small">
                       <a href={j.result.url} target="_blank" rel="noreferrer">
@@ -200,14 +233,14 @@ export default function Uploads({ state }) {
                       <a href={j.result.studio} target="_blank" rel="noreferrer">
                         Studio ↗
                       </a>{' '}
-                      · {dateTime(j.result.uploadedAt)}
+                      · {dateTime(j.result.uploadedAt || j.result.markedAt)}{j.result.markedAt ? ' (đánh dấu tay)' : ''}
                       {j.result.warnings && j.result.warnings.map((w) => <div key={w} className="warn-text">{w}</div>)}
                     </div>
                   )}
                 </div>
                 <div className="job-actions">
                   <StatusBadge status={j.status} />
-                  {['ready', 'error'].includes(j.status) && (
+                  {['ready', 'error', 'maybe'].includes(j.status) && (
                     <button className="btn small" onClick={() => start([j.id])}>
                       Upload
                     </button>
