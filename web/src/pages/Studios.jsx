@@ -28,6 +28,7 @@ export default function Studios({ channels }) {
   const [titles, setTitles] = useState({});
   const [overwrite, setOverwrite] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const [showHiddenEps, setShowHiddenEps] = useState(false);
 
   async function scan() {
     setBusy(true);
@@ -116,15 +117,22 @@ export default function Studios({ channels }) {
         Tập nào có tiêu đề trùng một video đã có trên kênh sẽ được đánh dấu <b>Đã có trên kênh</b> và không tạo upload.json, để tránh đăng trùng. Muốn kiểm tra được
         việc này thì studio phải gắn với một kênh đã kết nối.
       </Banner>
-      <label className="small row" style={{ marginBottom: 12 }}>
-        <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Hiện cả tập đã có trên kênh / chưa dựng xong
-      </label>
+      <div className="row" style={{ marginBottom: 12, gap: 20 }}>
+        <label className="small row">
+          <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Hiện cả tập đã có trên kênh / chưa dựng xong
+        </label>
+        <label className="small row">
+          <input type="checkbox" checked={showHiddenEps} onChange={(e) => setShowHiddenEps(e.target.checked)} /> Hiện tập đã ẩn
+        </label>
+      </div>
 
-      {data.studios.map((s) => {
-        const counts = s.episodes.reduce((m, e) => ({ ...m, [e.state]: (m[e.state] || 0) + 1 }), {});
-        const eps = s.episodes.filter((e) => showDone || !['on-channel', 'uploaded', 'no-video'].includes(e.state));
+      {data.studios.filter((s) => !s.hidden).map((s) => {
+        const visible = s.episodes.filter((e) => !e.hidden);
+        const hiddenCount = s.episodes.length - visible.length;
+        const counts = visible.reduce((m, e) => ({ ...m, [e.state]: (m[e.state] || 0) + 1 }), {});
+        const eps = s.episodes.filter((e) => (showHiddenEps || !e.hidden) && (showDone || e.hidden || !['on-channel', 'uploaded', 'no-video'].includes(e.state)));
         const isOpen = open[s.id] ?? (counts.new || 0) > 0;
-        const ready = s.episodes.filter((e) => e.state === 'new');
+        const ready = visible.filter((e) => e.state === 'new');
         return (
           <div key={s.id} className="card">
             <div className="studio-head">
@@ -136,7 +144,8 @@ export default function Studios({ channels }) {
                 {counts.new ? <span className="badge st-ready">{counts.new} mới</span> : null} {counts['has-json'] ? <span className="badge st-queued">{counts['has-json']} có json</span> : null}{' '}
                 {counts.invalid ? <span className="badge st-invalid">{counts.invalid} cần sửa</span> : null}{' '}
                 {counts['on-channel'] || counts.uploaded ? <span className="badge st-done">{(counts['on-channel'] || 0) + (counts.uploaded || 0)} đã lên kênh</span> : null}{' '}
-                {counts['no-video'] ? <span className="badge">{counts['no-video']} chưa dựng</span> : null}
+                {counts['no-video'] ? <span className="badge">{counts['no-video']} chưa dựng</span> : null}{' '}
+                {hiddenCount ? <span className="badge">{hiddenCount} tập ẩn</span> : null}
               </span>
               <div className="studio-cfg">
                 <label className="small">
@@ -161,6 +170,9 @@ export default function Studios({ channels }) {
                 <label className="small row">
                   <input type="checkbox" checked={!!s.captions} onChange={(e) => saveProfile(s.id, { captions: e.target.checked })} /> Phụ đề (.srt)
                 </label>
+                <button className="btn ghost small" title="Ẩn cả studio này khỏi danh sách (không xoá gì trên ổ đĩa)" onClick={() => saveProfile(s.id, { enabled: false })}>
+                  Ẩn studio
+                </button>
               </div>
             </div>
             {!s.channelId && (
@@ -181,12 +193,20 @@ export default function Studios({ channels }) {
                   const [label, cls] = STATE[e.state] || [e.state, ''];
                   const title = titles[e.id] ?? e.title ?? '';
                   return (
-                    <div key={e.id} className={`ep ${e.state}`}>
+                    <div key={e.id} className={`ep ${e.state} ${e.hidden ? 'is-hidden' : ''}`}>
                       <input type="checkbox" disabled={!selectable(e)} checked={selected.has(e.id)} onChange={() => toggle(e.id)} aria-label="Chọn" />
                       <div className="ep-thumb">{e.thumbnail ? <img src={`/api/studios/thumb?path=${encodeURIComponent(e.thumbnail)}`} alt="" loading="lazy" /> : <span>–</span>}</div>
                       <div className="ep-main">
                         <div className="row">
                           <b className="small">{e.name}</b> <span className={`badge ${cls}`}>{label}</span>
+                          {e.hidden && <span className="badge">Đã ẩn</span>}
+                          <button
+                            className="link-btn small muted"
+                            title={e.hidden ? 'Hiện lại tập này' : 'Ẩn tập này khỏi danh sách (không xoá file)'}
+                            onClick={() => saveProfile(s.id, e.hidden ? { showEpisode: e.relName } : { hideEpisode: e.relName })}
+                          >
+                            {e.hidden ? 'Hiện lại' : 'Ẩn tập'}
+                          </button>
                           {e.youtube && (
                             <a className="small" href={e.youtube} target="_blank" rel="noreferrer">
                               {e.youtube}
@@ -237,6 +257,26 @@ export default function Studios({ channels }) {
           </div>
         );
       })}
+
+      {data.studios.some((s) => s.hidden) && (
+        <div className="card">
+          <h2>Studio đã ẩn</h2>
+          <p className="muted small">Không quét các studio này. Thư mục trên ổ đĩa vẫn giữ nguyên.</p>
+          <div className="hidden-studios">
+            {data.studios
+              .filter((s) => s.hidden)
+              .map((s) => (
+                <div key={s.id} className="row">
+                  <span>{s.name}</span>
+                  <span className="muted small">{s.root}</span>
+                  <button className="btn ghost small" onClick={() => saveProfile(s.id, { enabled: true })}>
+                    Hiện lại
+                  </button>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

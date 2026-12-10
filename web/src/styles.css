@@ -835,3 +835,21 @@ details summary {
   cursor: pointer;
   color: var(--accent);
 }
+
+.ep.is-hidden {
+  opacity: 0.45;
+}
+.link-btn.small {
+  font-size: 12px;
+}
+.link-btn.muted {
+  color: var(--text-2);
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+.hidden-studios {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
