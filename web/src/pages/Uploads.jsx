@@ -68,7 +68,9 @@ export default function Uploads({ state }) {
   const jobs = data.jobs;
   const counts = jobs.reduce((m, j) => ({ ...m, [j.status]: (m[j.status] || 0) + 1 }), {});
   const isPosted = (j) => j.status === 'done' || j.status === 'on-channel';
-  const shown = jobs.filter((j) => (filter === 'all' ? true : filter === 'done' ? isPosted(j) : !isPosted(j)));
+  const shown = jobs.filter((j) =>
+    filter === 'all' ? true : filter === 'done' ? isPosted(j) : filter === 'waiting' ? j.status === 'waiting' : !isPosted(j) && j.status !== 'waiting'
+  );
   const readyIds = shown.filter((j) => ['ready', 'error'].includes(j.status)).map((j) => j.id);
   const onChannel = jobs.filter((j) => j.status === 'on-channel');
 
@@ -154,7 +156,8 @@ export default function Uploads({ state }) {
 
       <div className="toolbar">
         {[
-          ['todo', `Chưa upload (${jobs.filter((j) => !isPosted(j)).length})`],
+          ['todo', `Chưa upload (${jobs.filter((j) => !isPosted(j) && j.status !== 'waiting').length})`],
+          ['waiting', `Chờ dựng video (${counts.waiting || 0})`],
           ['done', `Đã lên kênh (${jobs.filter(isPosted).length})`],
           ['all', `Tất cả (${jobs.length})`]
         ].map(([k, l]) => (
@@ -207,7 +210,11 @@ export default function Uploads({ state }) {
                       </span>
                     </div>
                   )}
+                  {j.status === 'waiting' && (
+                    <div className="muted small">Thư mục chưa có file video thành phẩm. Dựng xong (file .mp4 nằm cạnh upload.json) rồi bấm Quét lại là sẵn sàng upload.</div>
+                  )}
                   {j.problems.length > 0 && <div className="err small">{j.problems.join(' · ')}</div>}
+                  {j.warnings.length > 0 && open !== j.id && <div className="warn-text small">{j.warnings.filter((w) => w.startsWith('Không có "')).join(' · ')}</div>}
                   {j.error && <div className="err small">Lỗi: {j.error}{j.resumable ? ' (upload lại sẽ chạy tiếp từ chỗ dừng)' : ''}</div>}
                   {j.match && ['on-channel', 'maybe'].includes(j.status) && (
                     <div className={`match small ${j.status === 'maybe' ? 'maybe' : 'ok'}`}>

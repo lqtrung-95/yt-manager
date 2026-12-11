@@ -38,7 +38,8 @@ const STATUS = {
   error: ['Lỗi', 'st-error'],
   invalid: ['Cần sửa', 'st-invalid'],
   'on-channel': ['Đã có trên kênh', 'st-done'],
-  maybe: ['Có thể đã đăng?', 'st-queued']
+  maybe: ['Có thể đã đăng?', 'st-queued'],
+  waiting: ['Chờ dựng video', '']
 };
 
 export function StatusBadge({ status }) {
