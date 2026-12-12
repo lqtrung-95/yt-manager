@@ -14,6 +14,20 @@ function useWidth(fallback = 720) {
 }
 import { shortDate } from '../format';
 
+// Chỉ hiện nhãn trục ngang cách đều, không để nhãn thường đè lên nhãn ngày cuối
+function showTick(i, n, width) {
+  const step = Math.max(1, Math.ceil(n / Math.max(3, Math.floor(width / 90))));
+  if (i === n - 1) return true;
+  return i % step === 0 && n - 1 - i >= step * 0.7;
+}
+
+// Vạch trục dọc là số nguyên đẹp (tránh "1, 1, 0" khi giá trị nhỏ)
+function yTicks(max) {
+  if (max <= 2) return [0, max];
+  if (max <= 4) return [0, max / 2, max].filter((t) => Number.isInteger(t)).length === 3 ? [0, max / 2, max] : [0, max];
+  return [0, max / 2, max];
+}
+
 function niceMax(v) {
   if (v <= 0) return 1;
   const p = 10 ** Math.floor(Math.log10(v));
@@ -47,7 +61,7 @@ export function LineChart({ data, valueKey, label, format = (v) => v, height = 2
   const x = (i) => pad.l + (data.length <= 1 ? 0 : (i / (data.length - 1)) * (W - pad.l - pad.r));
   const y = (v) => pad.t + (1 - v / max) * (H - pad.t - pad.b);
   const path = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
-  const ticks = [0, 0.5, 1].map((f) => f * max);
+  const ticks = yTicks(max);
 
   function onMove(e) {
     const rect = ref.current.getBoundingClientRect();
@@ -69,7 +83,7 @@ export function LineChart({ data, valueKey, label, format = (v) => v, height = 2
           </g>
         ))}
         {data.map((d, i) =>
-          i % Math.ceil(data.length / Math.max(3, Math.floor(W / 90))) === 0 || i === data.length - 1 ? (
+          showTick(i, data.length, W) ? (
             <text key={d.day} x={x(i)} y={H - 8} className="axis" textAnchor={i === data.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'}>
               {shortDate(d.day)}
             </text>
@@ -132,7 +146,7 @@ export function NetBars({ data, height = 160 }) {
           );
         })}
         {rows.map((r, i) =>
-          i % Math.ceil(rows.length / Math.max(3, Math.floor(W / 90))) === 0 || i === rows.length - 1 ? (
+          showTick(i, rows.length, W) ? (
             <text key={r.day} x={pad.l + i * bw + bw / 2} y={H - 6} className="axis" textAnchor={i === rows.length - 1 ? 'end' : 'middle'}>
               {shortDate(r.day)}
             </text>

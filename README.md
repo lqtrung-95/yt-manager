@@ -54,6 +54,18 @@ Cách dùng:
 
 Đường dẫn của từng studio nằm trong `data\studios.json`. Studio mới hoặc đổi cấu trúc thư mục thì sửa file này (`root`, `episodes`, `videoDirs`, `extraDirs`).
 
+## Lịch đăng (tab “Lịch đăng”)
+
+- **Hôm nay**: việc cần làm, xếp theo mức gấp:
+  - ⏰ tập có lịch trong upload.json đã qua giờ mà chưa upload
+  - ⬆️ tập có lịch hôm nay / ngày mai cần upload trước giờ đăng
+  - 🎬 tập có lịch sắp tới mà chưa dựng video
+  - 📅 kênh tới lượt đăng: đã qua “lần đăng cuối + nhịp thường” mà chưa có lịch nào. Tool gợi ý tập đã sẵn sàng.
+  - ✅ video đã hẹn giờ trên YouTube sẽ tự lên hôm nay (chỉ để biết)
+- **Nhịp đăng từng kênh**: nhịp thường là khoảng cách trung vị giữa 10 video công khai gần nhất. Bảng có lần đăng cuối, lịch tiếp theo, số tập sẵn sàng / chờ dựng.
+- **Lịch 7 / 14 / 30 ngày**: mỗi kênh một hàng. Ô xanh lá là đã đăng, xanh dương là đã hẹn trên YouTube, vàng là kế hoạch trong upload.json, viền đứt là kế hoạch chưa dựng video.
+- Số việc hôm nay hiện trên menu **Lịch đăng**.
+
 ## Upload bằng upload.json
 
 Trong thư mục của mỗi tập (thư mục có file video), tạo file `upload.json` (mẫu: `upload.example.json`):

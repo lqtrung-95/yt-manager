@@ -11,6 +11,7 @@ const stats = require('./lib/stats');
 const uploader = require('./lib/uploader');
 const quota = require('./lib/quota');
 const studios = require('./lib/studios');
+const postingSchedule = require('./lib/schedule');
 const { ROOT, ensureDir, dataPath } = require('./lib/store');
 
 process.removeAllListeners('warning'); // ẩn cảnh báo "fetch is experimental" của Node 18
@@ -244,6 +245,15 @@ async function route(req, res) {
     const j = uploader.findJob(mm[1]);
     if (j && process.platform === 'win32') execFile('explorer.exe', [j.folder], () => {});
     return send(res, 200, { ok: !!j });
+  }
+
+  // ---------- Lịch đăng ----------
+  if (p === '/api/schedule' && m === 'GET') {
+    try {
+      return send(res, 200, await postingSchedule.get({ force: url.searchParams.get('force') === '1' }));
+    } catch (e) {
+      return send(res, 500, { error: e.message });
+    }
   }
 
   // ---------- Studio ----------

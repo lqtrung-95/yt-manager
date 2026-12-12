@@ -5,6 +5,7 @@ import ChannelDetail from './pages/ChannelDetail';
 import Uploads from './pages/Uploads';
 import Settings from './pages/Settings';
 import Studios from './pages/Studios';
+import Schedule from './pages/Schedule';
 import { Banner } from './components/ui';
 
 function useHash() {
@@ -22,6 +23,19 @@ export default function App() {
   const [state, setState] = useState(null);
   const [channels, setChannels] = useState([]);
   const [err, setErr] = useState('');
+  const [todoCount, setTodoCount] = useState(0);
+
+  // số việc cần làm hôm nay (hiện trên menu "Lịch đăng")
+  useEffect(() => {
+    const tick = () =>
+      fetch('/api/schedule')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setTodoCount(d.tasks.filter((t) => t.level !== 'info').length))
+        .catch(() => {});
+    tick();
+    const t = setInterval(tick, 5 * 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const reload = useCallback(async () => {
     try {
@@ -49,12 +63,14 @@ export default function App() {
   if (!state) page = <div className="page">{err ? <Banner kind="error">{err}</Banner> : 'Đang tải…'}</div>;
   else if (route.startsWith('/channel/')) page = <ChannelDetail id={route.split('/')[2]} />;
   else if (route === '/uploads') page = <Uploads state={state} />;
+  else if (route === '/schedule') page = <Schedule />;
   else if (route === '/studios') page = <Studios channels={channels} />;
   else if (route === '/settings') page = <Settings state={state} channels={channels} reload={reload} />;
   else page = <Overview channels={channels} reload={reload} go={go} />;
 
   const nav = [
     ['#/', 'Tổng quan', route === '/' || route.startsWith('/channel/')],
+    ['#/schedule', 'Lịch đăng', route === '/schedule', todoCount],
     ['#/studios', 'Studio → upload', route === '/studios'],
     ['#/uploads', 'Upload', route === '/uploads'],
     ['#/settings', 'Cài đặt', route === '/settings']
@@ -67,9 +83,10 @@ export default function App() {
           <span className="logo">▶</span> YouTube Manager
         </div>
         <nav>
-          {nav.map(([h, l, on]) => (
+          {nav.map(([h, l, on, badge]) => (
             <a key={h} href={h} className={on ? 'on' : ''}>
               {l}
+              {badge ? <span className="nav-badge">{badge}</span> : null}
             </a>
           ))}
         </nav>
