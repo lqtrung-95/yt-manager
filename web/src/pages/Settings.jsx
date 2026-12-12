@@ -154,7 +154,11 @@ function ChannelRow({ c, reload, setErr }) {
       </td>
       <td className="small">{ago(c.reconnectedAt || c.connectedAt)}</td>
       <td>
-        {c.needsReconnect ? (
+        {c.missingScopes && c.missingScopes.length && !c.needsReconnect ? (
+          <a className="badge st-queued" href="/auth/start" title="Kênh này kết nối từ bản cũ, chưa có quyền tải phụ đề. Bấm để kết nối lại và tích đủ quyền.">
+            Kết nối lại để thêm quyền phụ đề
+          </a>
+        ) : c.needsReconnect ? (
           <a className="badge st-error" href="/auth/start" title={c.lastError}>
             Cần kết nối lại
           </a>
