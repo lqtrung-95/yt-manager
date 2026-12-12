@@ -21,6 +21,24 @@ const EXAMPLE = `{
   "autoUpload": false
 }`;
 
+function CopyBtn({ label, text }) {
+  const [ok, setOk] = useState(false);
+  return (
+    <button
+      className="btn ghost small"
+      disabled={!text}
+      onClick={() =>
+        navigator.clipboard.writeText(text || '').then(() => {
+          setOk(true);
+          setTimeout(() => setOk(false), 1200);
+        })
+      }
+    >
+      {ok ? 'Đã chép ✓' : label}
+    </button>
+  );
+}
+
 export default function Uploads({ state }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
@@ -264,6 +282,13 @@ export default function Uploads({ state }) {
               </div>
               {open === j.id && (
                 <div className="job-detail small">
+                  <div className="row copy-row">
+                    <span className="muted">Đăng tay trong YouTube Studio? Sao chép:</span>
+                    <CopyBtn label="Tiêu đề" text={j.title} />
+                    <CopyBtn label="Mô tả" text={j.description} />
+                    <CopyBtn label="Tag" text={j.tags.join(', ')} />
+                    {j.publishAt && <CopyBtn label={`Giờ hẹn ${dateTime(j.publishAt)}`} text={dateTime(j.publishAt)} />}
+                  </div>
                   <div>
                     <b>File:</b> {j.videoPath}
                   </div>
