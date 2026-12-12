@@ -95,6 +95,7 @@ export default function Uploads({ state }) {
   const [chFilter, setChFilter] = useState(() => localStorage.getItem('ytm-upload-channel') || 'all');
   const [collapsed, setCollapsed] = useState({});
   const [showHidden, setShowHidden] = useState(false);
+  const [extrasBusy, setExtrasBusy] = useState('');
   const timer = useRef(null);
 
   function pickChannel(k) {
@@ -178,6 +179,35 @@ export default function Uploads({ state }) {
     .sort((a, b) => (a.next || '9999').localeCompare(b.next || '9999') || a.title.localeCompare(b.title));
   const readyIds = visible.filter((j) => ['ready', 'error'].includes(j.status)).map((j) => j.id);
   const onChannel = jobs.filter((j) => j.status === 'on-channel');
+  // video đã lên kênh nhưng còn thiếu phụ đề / bản dịch tiêu đề
+  const needExtras = jobs.filter((j) => {
+    if (!(j.status === 'done' || (j.status === 'on-channel' && j.match))) return false;
+    const pushed = (j.result && j.result.captionsPushed) || [];
+    const capMissing = j.captions.some((c) => !pushed.includes(c.language));
+    const locMissing = j.localizations && !(j.result && j.result.localizationsPushed);
+    return capMissing || locMissing;
+  });
+  const extrasUnits = needExtras.reduce((n, j) => {
+    const pushed = (j.result && j.result.captionsPushed) || [];
+    return n + j.captions.filter((c) => !pushed.includes(c.language)).length * 400 + 101;
+  }, 0);
+  async function pushAllExtras() {
+    setErr('');
+    const fails = [];
+    for (const [i, j] of needExtras.entries()) {
+      setExtrasBusy(`Đang bổ sung ${i + 1}/${needExtras.length}: ${j.title.slice(0, 50)}…`);
+      try {
+        const r = await api.pushExtras(j.id);
+        if (r.failed.length) fails.push(`${j.folderName}: ${r.failed.join(' | ')}`);
+        if (r.failed.some((f) => /quota/i.test(f))) break;
+      } catch (e) {
+        fails.push(`${j.folderName}: ${e.message}`);
+      }
+    }
+    setExtrasBusy('');
+    if (fails.length) setErr(fails.join(' · '));
+    load();
+  }
 
   async function markAll() {
     setErr('');
@@ -281,6 +311,18 @@ export default function Uploads({ state }) {
           </button>
         )}
       </div>
+
+      {needExtras.length > 0 && (
+        <Banner kind="info">
+          <b>{needExtras.length} video đã lên kênh còn thiếu phụ đề / bản dịch tiêu đề:</b> {needExtras.map((j) => j.folderName.split(' / ')[0]).join(', ')}.{' '}
+          <button className="btn small" disabled={!!extrasBusy} onClick={pushAllExtras}>
+            {extrasBusy || 'Đẩy bổ sung tất cả'}
+          </button>{' '}
+          <span className="muted small">
+            ~{extrasUnits.toLocaleString('vi-VN')} unit quota (hôm nay đã dùng ~{q.units}/{q.unitsLimit}). Hết quota thì tool dừng, mai bấm tiếp.
+          </span>
+        </Banner>
+      )}
 
       {hiddenJobs.length > 0 && (
         <div className="muted small" style={{ marginBottom: 8 }}>
