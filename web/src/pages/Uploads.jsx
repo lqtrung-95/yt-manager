@@ -21,6 +21,52 @@ const EXAMPLE = `{
   "autoUpload": false
 }`;
 
+function ExtrasRow({ j, reload, setErr }) {
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState(null);
+  const pushed = (j.result && j.result.captionsPushed) || [];
+  const missing = j.captions.filter((c) => !pushed.includes(c.language));
+  const locN = j.localizations ? Object.keys(j.localizations).length : 0;
+  const locDone = j.result && j.result.localizationsPushed;
+  if (!missing.length && (!locN || locDone) && !report) {
+    return (
+      <div className="small match ok">
+        ✓ Đã có phụ đề {pushed.join(', ')}
+        {locDone ? ` · bản dịch tiêu đề ${locDone.length} thứ tiếng` : ''}
+      </div>
+    );
+  }
+  async function run() {
+    setBusy(true);
+    try {
+      setReport(await api.pushExtras(j.id));
+      reload();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="small match">
+      <button className="btn small" disabled={busy} onClick={run}>
+        {busy ? (j.pushing ? `${j.pushing.phase} (${j.pushing.done}/${j.pushing.total})` : 'Đang đẩy…') : `Đẩy ${missing.length} phụ đề${locN && !locDone ? ` + bản dịch tiêu đề (${locN})` : ''}`}
+      </button>
+      <span className="muted">
+        vào video trên kênh ({missing.map((c) => c.language).join(', ') || 'phụ đề đã đủ'}) · ~{missing.length * 400 + (locN ? 51 : 0) + 50} unit quota
+      </span>
+      {report && (
+        <span className={report.failed.length ? 'err' : 'warn-text'}>
+          Đã thêm: {report.added.join(', ') || '–'}
+          {report.skipped.length ? ` · bỏ qua (đã có): ${report.skipped.join(', ')}` : ''}
+          {report.localized.length ? ` · bản dịch: ${report.localized.join(', ')}` : ''}
+          {report.failed.length ? ` · lỗi: ${report.failed.join(' | ')}` : ''}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function CopyBtn({ label, text }) {
   const [ok, setOk] = useState(false);
   return (
@@ -248,6 +294,9 @@ export default function Uploads({ state }) {
                         Không phải
                       </button>
                     </div>
+                  )}
+                  {(j.result || (j.match && j.status === 'on-channel')) && (j.captions.length > 0 || j.localizations) && (
+                    <ExtrasRow j={j} reload={load} setErr={setErr} />
                   )}
                   {j.result && (
                     <div className="small">

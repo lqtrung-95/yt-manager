@@ -25,5 +25,6 @@ export const api = {
   openFolder: (id) => request('POST', `/api/uploads/${id}/open`),
   uploadLog: () => request('GET', '/api/uploads/log'),
   markDone: (id, videoId) => request('POST', `/api/uploads/${id}/mark-done`, { videoId }),
+  pushExtras: (id) => request('POST', `/api/uploads/${id}/push-extras`, {}),
   rejectMatch: (id, videoId) => request('POST', `/api/uploads/${id}/reject-match`, { videoId })
 };

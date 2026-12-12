@@ -225,6 +225,15 @@ async function route(req, res) {
       return send(res, 400, { error: e.message });
     }
   }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/push-extras$/);
+  if (mm && m === 'POST') {
+    try {
+      const body = await readBody(req);
+      return send(res, 200, await uploader.pushExtras(mm[1], body));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
   mm = p.match(/^\/api\/uploads\/(\w+)\/reject-match$/);
   if (mm && m === 'POST') {
     const body = await readBody(req);

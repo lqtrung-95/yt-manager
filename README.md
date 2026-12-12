@@ -54,6 +54,13 @@ Cách dùng:
 
 Đường dẫn của từng studio nằm trong `data\studios.json`. Studio mới hoặc đổi cấu trúc thư mục thì sửa file này (`root`, `episodes`, `videoDirs`, `extraDirs`).
 
+## Phụ đề nhiều thứ tiếng & bản dịch tiêu đề/mô tả
+
+- **Upload bằng tool**: tool tự tải mọi file trong `captions` và gửi `localizations` (bản dịch tiêu đề + mô tả) cùng video.
+- **Video đăng tay trong Studio** (trong lúc chưa audit): ở tab Upload, tập đã lên kênh có nút **Đẩy N phụ đề + bản dịch tiêu đề**. Tool bỏ qua thứ tiếng video đã có phụ đề, rồi ghi lại vào `upload.result.json`. Cách này không bị khoá riêng tư như upload video.
+- Tab Studio tự đọc bản dịch tiêu đề/mô tả trong gói đăng (bảng `| vi | Tiêu đề | Mô tả |` hoặc khối `**Tiếng Việt**`). Mô tả dịch được ghép thêm phần Chapters / từ vựng / hashtag của mô tả gốc.
+- Quota: mỗi file phụ đề 400 unit, bản dịch tiêu đề ~50 unit. Một tập 10 thứ tiếng ≈ 4.100 unit, quota ngày 10.000 → khoảng 2 tập/ngày.
+
 ## Lịch đăng (tab “Lịch đăng”)
 
 - **Hôm nay**: việc cần làm, xếp theo mức gấp:
