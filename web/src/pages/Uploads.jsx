@@ -92,7 +92,18 @@ export default function Uploads({ state }) {
   const [selected, setSelected] = useState(new Set());
   const [open, setOpen] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
+  const [chFilter, setChFilter] = useState(() => localStorage.getItem('ytm-upload-channel') || 'all');
+  const [collapsed, setCollapsed] = useState({});
   const timer = useRef(null);
+
+  function pickChannel(k) {
+    setChFilter(k);
+    try {
+      localStorage.setItem('ytm-upload-channel', k);
+    } catch (e) {
+      /* bỏ qua */
+    }
+  }
 
   async function load() {
     try {
@@ -135,7 +146,34 @@ export default function Uploads({ state }) {
   const shown = jobs.filter((j) =>
     filter === 'all' ? true : filter === 'done' ? isPosted(j) : filter === 'waiting' ? j.status === 'waiting' : !isPosted(j) && j.status !== 'waiting'
   );
-  const readyIds = shown.filter((j) => ['ready', 'error'].includes(j.status)).map((j) => j.id);
+  // Nhóm theo kênh
+  const chKey = (j) => j.channelId || '__none';
+  const chTitle = (j) => j.channelTitle || (j.channelRef ? `Chưa nhận ra kênh "${j.channelRef}"` : 'Chưa ghi kênh');
+  const chCounts = new Map();
+  for (const j of shown) {
+    const k = chKey(j);
+    if (!chCounts.has(k)) chCounts.set(k, { key: k, title: chTitle(j), n: 0 });
+    chCounts.get(k).n += 1;
+  }
+  const chList = [...chCounts.values()].sort((a, b) => a.title.localeCompare(b.title));
+  const activeCh = chFilter !== 'all' && !chCounts.has(chFilter) ? 'all' : chFilter;
+  const visible = shown.filter((j) => activeCh === 'all' || chKey(j) === activeCh);
+  const groupMap = new Map();
+  for (const j of visible) {
+    const k = chKey(j);
+    if (!groupMap.has(k)) groupMap.set(k, { key: k, title: chTitle(j), jobs: [] });
+    groupMap.get(k).jobs.push(j);
+  }
+  const byTime = (a, b) => (a.publishAt || '9999').localeCompare(b.publishAt || '9999') || a.folderName.localeCompare(b.folderName);
+  const groups = [...groupMap.values()]
+    .map((g) => {
+      g.jobs.sort(byTime);
+      g.ready = g.jobs.filter((j) => ['ready', 'error'].includes(j.status)).map((j) => j.id);
+      g.next = g.jobs.map((j) => j.publishAt).filter((t) => t && new Date(t) > new Date()).sort()[0] || null;
+      return g;
+    })
+    .sort((a, b) => (a.next || '9999').localeCompare(b.next || '9999') || a.title.localeCompare(b.title));
+  const readyIds = visible.filter((j) => ['ready', 'error'].includes(j.status)).map((j) => j.id);
   const onChannel = jobs.filter((j) => j.status === 'on-channel');
 
   async function markAll() {
@@ -241,13 +279,42 @@ export default function Uploads({ state }) {
         )}
       </div>
 
+      {chList.length > 1 && (
+        <div className="toolbar ch-chips">
+          <span className="muted small">Kênh:</span>
+          <button className={`chip ${activeCh === 'all' ? 'on' : ''}`} onClick={() => pickChannel('all')}>
+            Tất cả kênh ({shown.length})
+          </button>
+          {chList.map((c) => (
+            <button key={c.key} className={`chip ${activeCh === c.key ? 'on' : ''}`} onClick={() => pickChannel(c.key)}>
+              {c.title} ({c.n})
+            </button>
+          ))}
+        </div>
+      )}
+
       {!shown.length ? (
         <div className="empty card">
           {jobs.length ? 'Không có mục nào trong bộ lọc này.' : 'Chưa thấy file upload.json nào trong các thư mục theo dõi. Bấm “Cách tạo upload.json”.'}
         </div>
       ) : (
         <div className="jobs">
-          {shown.map((j) => (
+          {groups.map((g) => (
+            <section key={g.key} className="ch-group">
+              <div className="group-head">
+                <button className="link-btn" onClick={() => setCollapsed({ ...collapsed, [g.key]: !collapsed[g.key] })}>
+                  {collapsed[g.key] ? '▸' : '▾'} <b>{g.title}</b>
+                </button>
+                <span className="muted small">{g.jobs.length} tập</span>
+                {g.next && <span className="muted small">· lịch gần nhất {dateTime(g.next)}</span>}
+                {g.ready.length > 0 && (
+                  <button className="chip" onClick={() => setSelected(new Set([...selected, ...g.ready]))}>
+                    Chọn {g.ready.length} tập sẵn sàng
+                  </button>
+                )}
+              </div>
+              {!collapsed[g.key] &&
+                g.jobs.map((j) => (
             <div key={j.id} className={`card job ${open === j.id ? 'open' : ''}`}>
               <div className="job-row">
                 <input
@@ -368,6 +435,8 @@ export default function Uploads({ state }) {
                 </div>
               )}
             </div>
+                ))}
+            </section>
           ))}
         </div>
       )}

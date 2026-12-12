@@ -1006,3 +1006,22 @@ details summary {
   flex-wrap: wrap;
   margin-bottom: 4px;
 }
+
+.ch-chips {
+  margin-top: -4px;
+}
+.ch-group {
+  margin-bottom: 18px;
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 2px 10px;
+  font-size: 15px;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 2;
+}
