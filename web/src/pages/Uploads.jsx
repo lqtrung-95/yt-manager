@@ -94,6 +94,7 @@ export default function Uploads({ state }) {
   const [showHelp, setShowHelp] = useState(false);
   const [chFilter, setChFilter] = useState(() => localStorage.getItem('ytm-upload-channel') || 'all');
   const [collapsed, setCollapsed] = useState({});
+  const [showHidden, setShowHidden] = useState(false);
   const timer = useRef(null);
 
   function pickChannel(k) {
@@ -140,7 +141,9 @@ export default function Uploads({ state }) {
   }
 
   if (!data) return <div className="page">Đang quét thư mục…</div>;
-  const jobs = data.jobs;
+  const allJobs = data.jobs;
+  const hiddenJobs = allJobs.filter((j) => j.hiddenReason && !['uploading', 'queued'].includes(j.status));
+  const jobs = showHidden ? allJobs : allJobs.filter((j) => !hiddenJobs.includes(j));
   const counts = jobs.reduce((m, j) => ({ ...m, [j.status]: (m[j.status] || 0) + 1 }), {});
   const isPosted = (j) => j.status === 'done' || j.status === 'on-channel';
   const shown = jobs.filter((j) =>
@@ -279,6 +282,15 @@ export default function Uploads({ state }) {
         )}
       </div>
 
+      {hiddenJobs.length > 0 && (
+        <div className="muted small" style={{ marginBottom: 8 }}>
+          Đang ẩn {hiddenJobs.length} tập của studio đã ẩn / tập đã ẩn / kênh chưa kết nối.{' '}
+          <button className="link-btn small" style={{ color: 'var(--accent)' }} onClick={() => setShowHidden(!showHidden)}>
+            {showHidden ? 'Ẩn lại' : 'Hiện ra'}
+          </button>
+        </div>
+      )}
+
       {chList.length > 1 && (
         <div className="toolbar ch-chips">
           <span className="muted small">Kênh:</span>
@@ -341,6 +353,7 @@ export default function Uploads({ state }) {
                       </span>
                     </div>
                   )}
+                  {j.hiddenReason && <div className="muted small">Đang ẩn: {j.hiddenReason}</div>}
                   {j.status === 'waiting' && (
                     <div className="muted small">Thư mục chưa có file video thành phẩm. Dựng xong (file .mp4 nằm cạnh upload.json) rồi bấm Quét lại là sẵn sàng upload.</div>
                   )}
