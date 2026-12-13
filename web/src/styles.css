@@ -1025,3 +1025,8 @@ details summary {
   background: var(--bg);
   z-index: 2;
 }
+
+.card.job.open {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}

@@ -11,8 +11,14 @@ const KIND = {
 };
 const TZ = 'Asia/Bangkok';
 
+function ymd(d, timeZone) {
+  // Luôn ra dạng YYYY-MM-DD (Intl 'en-CA' trên một số bản Node/Windows lại ra MM/DD/YYYY)
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(d)).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 function dayKey(d) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d));
+  return ymd(d, TZ);
 }
 
 function timeOf(iso) {
@@ -103,7 +109,10 @@ export default function Schedule() {
                 </div>
                 <div>
                   {(t.jobId || t.suggest) && (
-                    <a className="btn small" href="#/uploads">
+                    <a
+                      className="btn small"
+                      href={`#/uploads?channel=${encodeURIComponent(t.channelId || '')}${t.jobId || (t.suggest && t.suggest.jobId) ? `&job=${t.jobId || t.suggest.jobId}` : ''}`}
+                    >
                       {t.kind === 'render' ? 'Xem' : 'Upload'}
                     </a>
                   )}
@@ -235,7 +244,7 @@ export default function Schedule() {
                           key={i}
                           className={`ev ${e.kind}`}
                           title={`${KIND[e.kind]} · ${timeOf(e.at)}\n${e.title}`}
-                          href={e.videoId ? `https://studio.youtube.com/video/${e.videoId}/edit` : '#/uploads'}
+                          href={e.videoId ? `https://studio.youtube.com/video/${e.videoId}/edit` : `#/uploads?channel=${encodeURIComponent(e.channelId)}&job=${e.jobId || ''}`}
                           target={e.videoId ? '_blank' : undefined}
                           rel="noreferrer"
                         >

@@ -96,6 +96,34 @@ export default function Uploads({ state }) {
   const [collapsed, setCollapsed] = useState({});
   const [showHidden, setShowHidden] = useState(false);
   const [extrasBusy, setExtrasBusy] = useState('');
+  const [focusJob, setFocusJob] = useState(null);
+
+  // Link từ trang Lịch đăng: #/uploads?channel=UC...&job=abc → lọc đúng kênh, mở và cuộn tới tập đó
+  useEffect(() => {
+    const apply = () => {
+      const q = new URLSearchParams((window.location.hash.split('?')[1] || ''));
+      const ch = q.get('channel');
+      const job = q.get('job');
+      if (ch) setChFilter(ch);
+      if (job) {
+        setFocusJob(job);
+        setOpen(job);
+        setFilter('all');
+      }
+    };
+    apply();
+    window.addEventListener('hashchange', apply);
+    return () => window.removeEventListener('hashchange', apply);
+  }, []);
+
+  useEffect(() => {
+    if (!focusJob || !data) return;
+    const el = document.getElementById(`job-${focusJob}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setFocusJob(null);
+    }
+  }, [focusJob, data]);
   const timer = useRef(null);
 
   function pickChannel(k) {
@@ -369,7 +397,7 @@ export default function Uploads({ state }) {
               </div>
               {!collapsed[g.key] &&
                 g.jobs.map((j) => (
-            <div key={j.id} className={`card job ${open === j.id ? 'open' : ''}`}>
+            <div key={j.id} id={`job-${j.id}`} className={`card job ${open === j.id ? 'open' : ''}`}>
               <div className="job-row">
                 <input
                   type="checkbox"
