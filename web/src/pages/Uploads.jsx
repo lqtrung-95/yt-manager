@@ -462,7 +462,7 @@ export default function Uploads({ state }) {
                   <div className="job-title">{j.title || <i className="muted">(chưa có tiêu đề)</i>}</div>
                   <div className="muted small">
                     {j.channelTitle || <span className="err">{j.channelRef || 'chưa ghi kênh'}</span>} · {j.folderName} · {bytes(j.videoSize)} ·{' '}
-                    {j.publishAt ? `hẹn ${dateTime(j.publishAt)}` : { public: 'công khai', unlisted: 'không công khai', private: 'riêng tư' }[j.privacy]}
+                    {j.publishAt ? (j.overdue ? `hẹn ${dateTime(j.publishAt)} - đã qua, sẽ công khai ngay khi upload` : `hẹn ${dateTime(j.publishAt)}`) : { public: 'công khai', unlisted: 'không công khai', private: 'riêng tư' }[j.privacy]}
                     {j.autoUpload ? ' · tự upload' : ''}
                   </div>
                   {j.status === 'uploading' && j.live && (
@@ -516,12 +516,17 @@ export default function Uploads({ state }) {
                 </div>
                 <div className="job-actions">
                   <StatusBadge status={j.status} />
+                  {j.overdue && ['ready', 'error', 'maybe', 'invalid'].includes(j.status) && <span className="badge st-error">Trễ giờ hẹn</span>}
                   {['ready', 'error', 'maybe'].includes(j.status) && (
                     <button
                       className={`btn small ${j.qc && j.qc.state === 'loi' ? 'ghost' : ''}`}
-                      onClick={() => start([j.id], !!j.qc && j.qc.state === 'loi')}
+                      title={j.overdue ? 'Giờ hẹn đã qua: upload và công khai ngay, bỏ giờ hẹn' : undefined}
+                      onClick={() => {
+                        if (j.overdue && !window.confirm(`Giờ hẹn ${dateTime(j.publishAt)} đã qua.\nUpload và CÔNG KHAI NGAY "${j.title}"?`)) return;
+                        start([j.id], !!j.qc && j.qc.state === 'loi');
+                      }}
                     >
-                      {j.qc && j.qc.state === 'loi' ? 'Vẫn upload' : 'Upload'}
+                      {j.qc && j.qc.state === 'loi' ? 'Vẫn upload' : j.overdue ? 'Upload ngay' : 'Upload'}
                     </button>
                   )}
                   {['queued', 'uploading'].includes(j.status) && (

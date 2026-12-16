@@ -116,7 +116,7 @@ Trong thư mục của mỗi tập (thư mục có file video), tạo file `uplo
 | `tags` | mảng hoặc chuỗi cách nhau dấu phẩy (tổng ≤ 500 ký tự) |
 | `thumbnail` | jpg/png ≤ 2MB (kênh phải xác minh số điện thoại) |
 | `privacy` | `private` / `unlisted` / `public` |
-| `publishAt` | hẹn giờ công khai, mặc định giờ Việt Nam; video để private đến giờ đó |
+| `publishAt` | hẹn giờ công khai, mặc định giờ Việt Nam; video để private đến giờ đó. Nếu giờ hẹn đã qua (hoặc còn dưới 15 phút), tập hiện **Trễ giờ hẹn** và nút **Upload ngay**: upload xong công khai luôn, bỏ giờ hẹn |
 | `playlist` / `playlistName` | ID playlist `PL…`, hoặc tên playlist đã có trên kênh |
 | `audioLanguage` | ngôn ngữ âm thanh nếu khác ngôn ngữ tiêu đề (vd `zh-Hans`) |
 | `pinnedComment` | chỉ để nhắc: API không ghim được bình luận, bạn tự đăng và ghim |

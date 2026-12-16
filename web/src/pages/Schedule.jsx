@@ -113,7 +113,7 @@ export default function Schedule() {
                       className="btn small"
                       href={`#/uploads?channel=${encodeURIComponent(t.channelId || '')}${t.jobId || (t.suggest && t.suggest.jobId) ? `&job=${t.jobId || t.suggest.jobId}` : ''}`}
                     >
-                      {t.kind === 'render' ? 'Xem' : 'Upload'}
+                      {t.kind === 'render' ? 'Xem' : t.kind === 'late' ? 'Upload ngay' : 'Upload'}
                     </a>
                   )}
                   {t.videoId && (
