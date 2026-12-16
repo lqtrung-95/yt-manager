@@ -61,6 +61,12 @@ Cách dùng:
 - Tab Studio tự đọc bản dịch tiêu đề/mô tả trong gói đăng (bảng `| vi | Tiêu đề | Mô tả |` hoặc khối `**Tiếng Việt**`). Mô tả dịch được ghép thêm phần Chapters / từ vựng / hashtag của mô tả gốc.
 - Quota: mỗi file phụ đề 400 unit, bản dịch tiêu đề ~50 unit. Một tập 10 thứ tiếng ≈ 4.100 unit, quota ngày 10.000 → khoảng 2 tập/ngày.
 
+## Dồn sức vào đâu (tab “Dồn sức vào đâu”)
+
+- Xếp hạng kênh bằng luật cố định (`lib/advice.js`, mục `RULES`), chỉ đọc số liệu đã lưu: không tốn quota, không dùng AI.
+- Điểm = vị trí so với các kênh khác của bạn về view trung vị (1.000 view Shorts tính ngang 8 view dài, sửa ở `longPer1000Shorts`), phút xem mỗi video và sub mỗi video.
+- Kênh dưới 8 video / 14 ngày (hoặc 5 video / 28 ngày) ghi **Chưa đủ dữ liệu**. Kênh dưới 28 ngày ghi **kết luận sớm**.
+
 ## Lịch đăng (tab “Lịch đăng”)
 
 - **Hôm nay**: việc cần làm, xếp theo mức gấp:
@@ -72,6 +78,14 @@ Cách dùng:
 - **Nhịp đăng từng kênh**: nhịp thường là khoảng cách trung vị giữa 10 video công khai gần nhất. Bảng có lần đăng cuối, lịch tiếp theo, số tập sẵn sàng / chờ dựng.
 - **Lịch 7 / 14 / 30 ngày**: mỗi kênh một hàng. Ô xanh lá là đã đăng, xanh dương là đã hẹn trên YouTube, vàng là kế hoạch trong upload.json, viền đứt là kế hoạch chưa dựng video.
 - Số việc hôm nay hiện trên menu **Lịch đăng**.
+
+## Soát video trước khi upload (QC)
+
+- Tab **Upload** → **Soát video** (từng tập) hoặc **Soát N video chưa soát**. Chạy ngầm từng video một, không tốn quota.
+- Bắt: cảnh lặp, đứng hình, màn hình đen, khoảng im lặng, âm lượng lệch, video ngắn hơn mức của kênh, thumbnail tối / kém tương phản.
+- **Cần sửa** → bị chặn upload, trừ khi bấm **Vẫn upload**. Video chưa soát vẫn upload tay được.
+- Tự upload (`autoUpload`) luôn soát trước; chỉ upload tập đạt hoặc chỉ có cảnh báo.
+- Dựng lại video hay đổi thumbnail thì phải soát lại. Chỉnh mức từng kênh trong `qc/cau-hinh.json`. Dùng riêng: kéo thả video vào `qc/SOAT-VIDEO.bat`.
 
 ## Upload bằng upload.json
 

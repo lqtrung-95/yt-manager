@@ -1,0 +1,17 @@
+{
+  "ffmpeg_dirs": [
+    "D:\\Youtube\\squirrel-explains\\projects\\_chung\\ffmpeg",
+    "D:\\Youtube\\squirrel-explains\\ffmpeg-9.0.2-essentials_build\\bin"
+  ],
+  "mac_dinh": {
+    "phut_toi_thieu": 0, "lufs": -14, "lufs_lech_canh_bao": 2, "lufs_lech_loi": 5,
+    "im_lang_giay": 3, "im_lang_db": -45, "dung_hinh_giay": 5, "man_den_giay": 1.5,
+    "soat_lap": true, "lap_giay": 4, "lap_loi_giay": 8, "lap_do_giong": 0.985
+  },
+  "kenh": {
+    "Tam-Linh": { "phut_toi_thieu": 18 },
+    "Tanken": { "phut_toi_thieu": 15 },
+    "learn-japanese": { "phut_toi_thieu": 8 },
+    "Chinese-Glow": { "soat_lap": false, "dung_hinh_giay": 60, "im_lang_giay": 12 }
+  }
+}

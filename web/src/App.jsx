@@ -6,6 +6,7 @@ import Uploads from './pages/Uploads';
 import Settings from './pages/Settings';
 import Studios from './pages/Studios';
 import Schedule from './pages/Schedule';
+import Focus from './pages/Focus';
 import { Banner } from './components/ui';
 
 function useHash() {
@@ -62,6 +63,7 @@ export default function App() {
   let page;
   if (!state) page = <div className="page">{err ? <Banner kind="error">{err}</Banner> : 'Đang tải…'}</div>;
   else if (route.startsWith('/channel/')) page = <ChannelDetail id={route.split('/')[2]} />;
+  else if (route === '/focus') page = <Focus />;
   else if (route === '/uploads') page = <Uploads state={state} />;
   else if (route === '/schedule') page = <Schedule />;
   else if (route === '/studios') page = <Studios channels={channels} />;
@@ -70,6 +72,7 @@ export default function App() {
 
   const nav = [
     ['#/', 'Tổng quan', route === '/' || route.startsWith('/channel/')],
+    ['#/focus', 'Dồn sức vào đâu', route === '/focus'],
     ['#/schedule', 'Lịch đăng', route === '/schedule', todoCount],
     ['#/studios', 'Studio → upload', route === '/studios'],
     ['#/uploads', 'Upload', route === '/uploads'],

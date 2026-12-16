@@ -67,6 +67,41 @@ function ExtrasRow({ j, reload, setErr }) {
   );
 }
 
+const QC_LABEL = { dat: ['✓ Soát: đăng được', 'ok'], xem: ['Soát: nên xem lại', 'warn-text'], loi: ['Soát: cần sửa', 'err'] };
+
+function QcRow({ j, run }) {
+  const q = j.qc;
+  if (!q || !['ready', 'error', 'maybe', 'invalid'].includes(j.status)) return null;
+  if (q.state === 'queued') return <div className="muted small">Chờ soát video…</div>;
+  if (q.state === 'running') return <div className="muted small">Đang soát video {pct(q.progress, 0)}</div>;
+  const label = QC_LABEL[q.state];
+  return (
+    <div className={`small match ${label && label[1] === 'ok' ? 'ok' : ''}`} onClick={(e) => e.stopPropagation()}>
+      {label ? (
+        <>
+          <b className={label[1]}>{label[0]}</b>
+          {q.items.length > 0 && (
+            <span className="muted">
+              {q.items.slice(0, 2).map((i) => i.msg).join(' · ')}
+              {q.items.length > 2 ? ` · và ${q.items.length - 2} mục nữa` : ''}
+            </span>
+          )}
+          <a href={`/api/uploads/${j.id}/qc-report`} target="_blank" rel="noreferrer">
+            Xem báo cáo
+          </a>
+        </>
+      ) : (
+        <span className={q.state === 'failed' ? 'err' : 'muted'}>
+          {q.state === 'failed' ? `Không soát được: ${q.error}` : q.state === 'stale' ? 'Video hoặc thumbnail đã đổi, cần soát lại' : 'Chưa soát video'}
+        </span>
+      )}
+      <button className="btn ghost small" onClick={() => run([j.id])}>
+        {q.state === 'none' ? 'Soát video' : 'Soát lại'}
+      </button>
+    </div>
+  );
+}
+
 function CopyBtn({ label, text }) {
   const [ok, setOk] = useState(false);
   return (
@@ -157,11 +192,21 @@ export default function Uploads({ state }) {
       setErr(e.message);
     }
   }
-  async function start(ids) {
+  async function runQc(ids) {
     setErr('');
     try {
-      const r = await api.startUploads(ids);
-      if (!r.added.length) setErr('Không có job nào hợp lệ để upload');
+      await api.qc(ids);
+      load();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+  async function start(ids, force = false) {
+    setErr('');
+    try {
+      const r = await api.startUploads(ids, force);
+      if (r.blocked.length) setErr(`${r.blocked.length} video soát ra cần sửa nên chưa upload. Xem báo cáo, hoặc bấm "Vẫn upload" ở từng video.`);
+      else if (!r.added.length) setErr('Không có job nào hợp lệ để upload');
       setSelected(new Set());
       load();
     } catch (e) {
@@ -206,6 +251,7 @@ export default function Uploads({ state }) {
     })
     .sort((a, b) => (a.next || '9999').localeCompare(b.next || '9999') || a.title.localeCompare(b.title));
   const readyIds = visible.filter((j) => ['ready', 'error'].includes(j.status)).map((j) => j.id);
+  const qcIds = visible.filter((j) => ['ready', 'error', 'maybe'].includes(j.status) && j.qc && ['none', 'stale', 'failed'].includes(j.qc.state)).map((j) => j.id);
   const onChannel = jobs.filter((j) => j.status === 'on-channel');
   // video đã lên kênh nhưng còn thiếu phụ đề / bản dịch tiêu đề
   const needExtras = jobs.filter((j) => {
@@ -333,6 +379,11 @@ export default function Uploads({ state }) {
             Đánh dấu {onChannel.length} video đã có trên kênh là xong
           </button>
         )}
+        {qcIds.length > 0 && (
+          <button className="chip" onClick={() => runQc(qcIds)}>
+            Soát {qcIds.length} video chưa soát
+          </button>
+        )}
         {readyIds.length > 0 && (
           <button className="chip" onClick={() => setSelected(new Set(readyIds))}>
             Chọn tất cả sẵn sàng ({readyIds.length})
@@ -423,6 +474,7 @@ export default function Uploads({ state }) {
                       </span>
                     </div>
                   )}
+                  <QcRow j={j} run={runQc} />
                   {j.hiddenReason && <div className="muted small">Đang ẩn: {j.hiddenReason}</div>}
                   {j.status === 'waiting' && (
                     <div className="muted small">Thư mục chưa có file video thành phẩm. Dựng xong (file .mp4 nằm cạnh upload.json) rồi bấm Quét lại là sẵn sàng upload.</div>
@@ -465,8 +517,11 @@ export default function Uploads({ state }) {
                 <div className="job-actions">
                   <StatusBadge status={j.status} />
                   {['ready', 'error', 'maybe'].includes(j.status) && (
-                    <button className="btn small" onClick={() => start([j.id])}>
-                      Upload
+                    <button
+                      className={`btn small ${j.qc && j.qc.state === 'loi' ? 'ghost' : ''}`}
+                      onClick={() => start([j.id], !!j.qc && j.qc.state === 'loi')}
+                    >
+                      {j.qc && j.qc.state === 'loi' ? 'Vẫn upload' : 'Upload'}
                     </button>
                   )}
                   {['queued', 'uploading'].includes(j.status) && (

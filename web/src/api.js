@@ -11,6 +11,7 @@ async function request(method, url, body) {
 
 export const api = {
   state: () => request('GET', '/api/state'),
+  advice: () => request('GET', '/api/advice'),
   channels: () => request('GET', '/api/channels'),
   channel: (id) => request('GET', `/api/channels/${id}`),
   refresh: (id) => request('POST', `/api/channels/${id}/refresh`),
@@ -20,7 +21,8 @@ export const api = {
   saveConfig: (patch) => request('POST', '/api/config', patch),
   uploads: () => request('GET', '/api/uploads'),
   scan: () => request('POST', '/api/uploads/scan'),
-  startUploads: (ids) => request('POST', '/api/uploads/start', { ids }),
+  startUploads: (ids, force = false) => request('POST', '/api/uploads/start', { ids, force }),
+  qc: (ids) => request('POST', '/api/uploads/qc', { ids }),
   cancelUpload: (id) => request('POST', `/api/uploads/${id}/cancel`),
   openFolder: (id) => request('POST', `/api/uploads/${id}/open`),
   uploadLog: () => request('GET', '/api/uploads/log'),

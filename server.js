@@ -10,6 +10,8 @@ const google = require('./lib/google');
 const stats = require('./lib/stats');
 const uploader = require('./lib/uploader');
 const quota = require('./lib/quota');
+const qc = require('./lib/qc');
+const advice = require('./lib/advice');
 const studios = require('./lib/studios');
 const postingSchedule = require('./lib/schedule');
 const { ROOT, ensureDir, dataPath } = require('./lib/store');
@@ -162,6 +164,7 @@ async function route(req, res) {
   if (p === '/api/channels' && m === 'GET') {
     return send(res, 200, google.listChannels().map(channelSummary));
   }
+  if (p === '/api/advice' && m === 'GET') return send(res, 200, advice.build());
   if (p === '/api/refresh-all' && m === 'POST') {
     const results = await stats.refreshAll();
     return send(res, 200, results);
@@ -211,7 +214,19 @@ async function route(req, res) {
   }
   if (p === '/api/uploads/start' && m === 'POST') {
     const body = await readBody(req);
-    return send(res, 200, { added: uploader.enqueue(body.ids || []) });
+    const blocked = [];
+    const added = uploader.enqueue(body.ids || [], { force: body.force === true, blocked });
+    return send(res, 200, { added, blocked });
+  }
+  if (p === '/api/uploads/qc' && m === 'POST') {
+    const body = await readBody(req);
+    return send(res, 200, { added: qc.enqueue((body.ids || []).map((id) => uploader.findJob(id))) });
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/qc-report$/);
+  if (mm && m === 'GET') {
+    const f = qc.reportFile(mm[1]);
+    if (!uploader.findJob(mm[1]) || !fs.existsSync(f)) return send(res, 404, 'Chưa có báo cáo soát');
+    return send(res, 200, fs.readFileSync(f), { 'Content-Type': 'text/html; charset=utf-8' });
   }
   if (p === '/api/uploads/log' && m === 'GET') {
     return send(res, 200, uploader.readLog());
