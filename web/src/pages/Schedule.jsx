@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ago, dateTime } from '../format';
 import { Avatar, Banner } from '../components/ui';
 
-const ICON = { late: '⏰', upload: '⬆️', render: '🎬', due: '📅', auto: '✅' };
+const ICON = { late: '⏰', upload: '⬆️', render: '🎬', due: '📅', auto: '✅', pin: '📌' };
 const KIND = {
   published: 'Đã đăng',
   scheduled: 'Đã hẹn trên YouTube',
@@ -108,7 +108,12 @@ export default function Schedule() {
                   {t.hint && <div className="muted small">{t.hint}</div>}
                 </div>
                 <div>
-                  {(t.jobId || t.suggest) && (
+                  {t.pinUrl && (
+                    <a className="btn small" href={t.pinUrl} target="_blank" rel="noreferrer">
+                      Mở để ghim ↗
+                    </a>
+                  )}
+                  {(t.jobId || t.suggest) && !t.pinUrl && (
                     <a
                       className="btn small"
                       href={`#/uploads?channel=${encodeURIComponent(t.channelId || '')}${t.jobId || (t.suggest && t.suggest.jobId) ? `&job=${t.jobId || t.suggest.jobId}` : ''}`}

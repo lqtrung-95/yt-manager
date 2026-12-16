@@ -67,6 +67,13 @@ Cách dùng:
 - Điểm = vị trí so với các kênh khác của bạn về view trung vị (1.000 view Shorts tính ngang 8 view dài, sửa ở `longPer1000Shorts`), phút xem mỗi video và sub mỗi video.
 - Kênh dưới 8 video / 14 ngày (hoặc 5 video / 28 ngày) ghi **Chưa đủ dữ liệu**. Kênh dưới 28 ngày ghi **kết luận sớm**.
 
+## Bình luận ghim
+
+- `pinnedComment` trong upload.json (tab Studio tự lấy từ mục "Bình luận ghim" của gói đăng).
+- Khi video **đã công khai**, tool tự đăng bình luận đó bằng tên kênh (mặc định kiểm tra mỗi 10 phút khi tool đang chạy, đổi trong Cài đặt). Bấm **Đăng bình luận** ở tab Upload nếu muốn đăng ngay. Tool không đăng trùng nếu kênh đã có bình luận đó.
+- **API YouTube không có lệnh ghim**, nên sau khi đăng, tool hiện nút **Mở để ghim ↗**: trang video mở với bình luận được tô sáng, bạn bấm ⋮ → Ghim, rồi bấm **Đã ghim** trong tool. Trang Lịch đăng nhắc 📌 cho đến khi bạn bấm Đã ghim.
+- Cần quyền phụ đề/bình luận (`youtube.force-ssl`): kênh nào chưa có, vào Cài đặt bấm "Kết nối lại". Mỗi bình luận ~52 unit quota.
+
 ## Lịch đăng (tab “Lịch đăng”)
 
 - **Hôm nay**: việc cần làm, xếp theo mức gấp:

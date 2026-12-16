@@ -21,6 +21,55 @@ const EXAMPLE = `{
   "autoUpload": false
 }`;
 
+function CommentRow({ j, reload }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const c = j.result && j.result.comment;
+  const at = (j.result && j.result.publishAt) || j.publishAt;
+  async function post() {
+    setBusy(true);
+    setMsg('');
+    try {
+      await api.postComment(j.id);
+      reload();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (c) {
+    return (
+      <div className={`small match ${c.pinned ? 'ok' : 'maybe'}`}>
+        {c.pinned ? (
+          <>📌 Đã đăng và ghim bình luận</>
+        ) : (
+          <>
+            ✓ Đã {c.auto ? 'tự ' : ''}đăng bình luận{c.already ? ' (đã có sẵn trên video)' : ''} · YouTube không cho ghim bằng API:
+            <a className="btn small" href={c.pinUrl} target="_blank" rel="noreferrer">
+              Mở để ghim ↗
+            </a>
+            <span className="muted">(bấm ⋮ cạnh bình luận → Ghim)</span>
+            <button className="btn ghost small" onClick={() => api.markPinned(j.id).then(reload)}>
+              Đã ghim
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="small match">
+      <span className="muted">Bình luận ghim:</span> <span className="ellipsis" style={{ maxWidth: 420 }} title={j.pinnedComment}>“{j.pinnedComment}”</span>
+      {!j.commentDue && at && <span className="muted">· tự đăng sau {dateTime(at)} khi video công khai</span>}
+      <button className="btn small" disabled={busy} onClick={post}>
+        {busy ? 'Đang đăng…' : j.commentDue ? 'Đăng bình luận' : 'Thử đăng ngay'}
+      </button>
+      {msg && <span className="warn-text">{msg}</span>}
+    </div>
+  );
+}
+
 function ExtrasRow({ j, reload, setErr }) {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState(null);
@@ -497,6 +546,7 @@ export default function Uploads({ state }) {
                       </button>
                     </div>
                   )}
+                  {(j.result || (j.match && j.status === 'on-channel')) && j.pinnedComment && <CommentRow j={j} reload={load} />}
                   {(j.result || (j.match && j.status === 'on-channel')) && (j.captions.length > 0 || j.localizations) && (
                     <ExtrasRow j={j} reload={load} setErr={setErr} />
                   )}

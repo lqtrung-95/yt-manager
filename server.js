@@ -240,6 +240,22 @@ async function route(req, res) {
       return send(res, 400, { error: e.message });
     }
   }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/comment$/);
+  if (mm && m === 'POST') {
+    try {
+      return send(res, 200, await uploader.postComment(mm[1]));
+    } catch (e) {
+      return send(res, 400, { error: e.message, notYet: !!e.notYet });
+    }
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/pinned$/);
+  if (mm && m === 'POST') {
+    try {
+      return send(res, 200, uploader.markPinned(mm[1]));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
   mm = p.match(/^\/api\/uploads\/(\w+)\/push-extras$/);
   if (mm && m === 'POST') {
     try {
@@ -330,10 +346,20 @@ async function route(req, res) {
 // ---------- Lịch tự động ----------
 let refreshTimer = null;
 let autoTimer = null;
+let commentTimer = null;
 function schedule() {
   const c = config.get();
   clearInterval(refreshTimer);
   clearInterval(autoTimer);
+  clearInterval(commentTimer);
+  if (c.autoCommentMinutes > 0) {
+    commentTimer = setInterval(() => {
+      uploader
+        .commentTick()
+        .then((r) => r.filter((x) => x.ok).length && console.log(`Da dang ${r.filter((x) => x.ok).length} binh luan ghim`))
+        .catch(() => {});
+    }, c.autoCommentMinutes * 60 * 1000);
+  }
   if (c.refreshHours > 0) {
     refreshTimer = setInterval(() => stats.refreshAll().catch(() => {}), c.refreshHours * 3600 * 1000);
   }
@@ -392,5 +418,7 @@ server.listen(cfg.port, '127.0.0.1', () => {
       console.log('Lam moi xong.');
     })();
   }
+  // lần đầu kiểm tra bình luận ghim sau khi khởi động 1 phút
+  if (config.get().autoCommentMinutes > 0) setTimeout(() => uploader.commentTick().catch(() => {}), 60 * 1000);
   if (process.argv.includes('--open') && process.platform === 'win32') exec(`start "" ${url}`);
 });

@@ -7,6 +7,7 @@ export default function Settings({ state, channels, reload }) {
   const [folders, setFolders] = useState(state.config.watchFolders.join('\n'));
   const [refreshHours, setRefreshHours] = useState(state.config.refreshHours);
   const [autoMin, setAutoMin] = useState(state.config.autoUploadMinutes);
+  const [commentMin, setCommentMin] = useState(state.config.autoCommentMinutes ?? 10);
   const [depth, setDepth] = useState(state.config.scanMaxDepth);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -22,6 +23,7 @@ export default function Settings({ state, channels, reload }) {
         watchFolders: folders.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
         refreshHours: Number(refreshHours),
         autoUploadMinutes: Number(autoMin),
+        autoCommentMinutes: Number(commentMin),
         scanMaxDepth: Number(depth)
       });
       setMsg('Đã lưu cài đặt');
@@ -93,6 +95,10 @@ export default function Settings({ state, channels, reload }) {
           <label>
             Tự upload job có "autoUpload": true mỗi (phút, 0 = tắt)
             <input type="number" min={0} max={1440} value={autoMin} onChange={(e) => setAutoMin(e.target.value)} />
+          </label>
+          <label>
+            Tự đăng bình luận ghim khi video công khai, kiểm tra mỗi (phút, 0 = tắt)
+            <input type="number" min={0} max={1440} value={commentMin} onChange={(e) => setCommentMin(e.target.value)} />
           </label>
         </div>
         <button className="btn" onClick={save}>
