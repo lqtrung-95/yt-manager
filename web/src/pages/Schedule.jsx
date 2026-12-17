@@ -3,12 +3,14 @@ import { ago, dateTime } from '../format';
 import { Avatar, Banner } from '../components/ui';
 import { api } from '../api';
 
-const ICON = { late: '⏰', upload: '⬆️', render: '🎬', due: '📅', auto: '✅', pin: '📌' };
+const ICON = { late: '⏰', upload: '⬆️', render: '🎬', due: '📅', auto: '✅', pin: '📌', stuck: '🔒' };
 const KIND = {
   published: 'Đã đăng',
   scheduled: 'Đã hẹn trên YouTube',
   plan: 'Kế hoạch (upload.json)',
-  'plan-waiting': 'Kế hoạch - chưa dựng video'
+  'plan-waiting': 'Kế hoạch - chưa dựng video',
+  uploaded: 'Đã upload (chờ YouTube)',
+  stuck: 'Qua giờ hẹn mà chưa công khai'
 };
 const TZ = 'Asia/Bangkok';
 
@@ -182,6 +184,7 @@ export default function Schedule() {
                 let st = <span className="badge st-done">Đúng nhịp</span>;
                 if (c.error) st = <span className="badge st-error" title={c.error}>Lỗi đọc kênh</span>;
                 else if (c.needsReconnect) st = <span className="badge st-error">Cần kết nối lại</span>;
+                else if (c.stuckCount) st = <span className="badge st-error">{c.stuckCount} video kẹt riêng tư</span>;
                 else if (c.next) st = <span className="badge st-ready">Đã có lịch</span>;
                 else if (c.overdueDays >= 1) st = <span className="badge st-error">Trễ {c.overdueDays} ngày</span>;
                 else if (c.overdueDays === 0) st = <span className="badge st-queued">Tới lượt hôm nay</span>;

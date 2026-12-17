@@ -982,6 +982,13 @@ details summary {
 .ev.plan {
   background: var(--warn-bg);
 }
+.ev.uploaded {
+  background: var(--info-bg);
+  border: 1px dashed var(--border);
+}
+.ev.stuck {
+  background: var(--err-bg, #fde2e1);
+}
 .ev.plan-waiting {
   background: var(--surface-2);
   color: var(--text-2);
