@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ago, dateTime } from '../format';
 import { Avatar, Banner } from '../components/ui';
+import { api } from '../api';
 
 const ICON = { late: '⏰', upload: '⬆️', render: '🎬', due: '📅', auto: '✅', pin: '📌' };
 const KIND = {
@@ -35,6 +36,7 @@ export default function Schedule() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState({});
   const [range, setRange] = useState(14);
 
   async function load(force) {
@@ -112,6 +114,26 @@ export default function Schedule() {
                     <a className="btn small" href={t.pinUrl} target="_blank" rel="noreferrer">
                       Mở để ghim ↗
                     </a>
+                  )}
+                  {t.kind === 'late' && t.jobId && (
+                    <button
+                      className="btn small"
+                      disabled={!!sending[t.jobId]}
+                      onClick={async () => {
+                        if (!window.confirm(`Đăng ngay (công khai) video này?\n\n${t.title || ''}`)) return;
+                        setSending((m) => ({ ...m, [t.jobId]: true }));
+                        try {
+                          const r = await api.startUploads([t.jobId], true);
+                          if (r && r.blocked && r.blocked.length) throw new Error('Không đưa vào hàng upload được: ' + JSON.stringify(r.blocked));
+                          setErr('');
+                        } catch (e) {
+                          setErr(e.message);
+                          setSending((m) => ({ ...m, [t.jobId]: false }));
+                        }
+                      }}
+                    >
+                      {sending[t.jobId] ? 'Đang đưa vào hàng upload…' : 'Đăng ngay'}
+                    </button>
                   )}
                   {(t.jobId || t.suggest) && !t.pinUrl && (
                     <a
