@@ -3,14 +3,15 @@ import { ago, dateTime } from '../format';
 import { Avatar, Banner } from '../components/ui';
 import { api } from '../api';
 
-const ICON = { late: '⏰', upload: '⬆️', render: '🎬', due: '📅', auto: '✅', pin: '📌', stuck: '🔒' };
+const ICON = { late: '⏰', upload: '⬆️', render: '🎬', due: '📅', auto: '✅', pin: '📌', stuck: '🔒', unlinked: '⚠️', broken: '🔴' };
 const KIND = {
   published: 'Đã đăng',
   scheduled: 'Đã hẹn trên YouTube',
   plan: 'Kế hoạch (upload.json)',
   'plan-waiting': 'Kế hoạch - chưa dựng video',
   uploaded: 'Đã upload (chờ YouTube)',
-  stuck: 'Qua giờ hẹn mà chưa công khai'
+  stuck: 'Qua giờ hẹn mà chưa công khai',
+  broken: 'Video lỗi, cần upload lại'
 };
 const TZ = 'Asia/Bangkok';
 
@@ -30,8 +31,8 @@ function timeOf(iso) {
 
 function cadenceText(d) {
   if (!d) return '–';
-  if (d < 1) return `${Math.round(d * 24)} giờ/video`;
-  return `${String(d).replace('.', ',')} ngày/video`;
+  if (d < 1) return `${Math.round(d * 24)} giờ`;
+  return `${String(d).replace('.', ',')} ngày`;
 }
 
 export default function Schedule() {
@@ -103,17 +104,41 @@ export default function Schedule() {
                   <div>
                     <b>{t.channel}</b> · {t.text}
                   </div>
-                  {t.title && <div className="task-title small">{t.title}</div>}
-                  {t.suggest && (
-                    <div className="small">
-                      Gợi ý đăng: <b>{t.suggest.title}</b> (đã sẵn sàng ở tab Upload)
-                    </div>
+                  {t.kind === 'unlinked' ? (
+                    <>
+                      {(t.files || []).map((f) => (
+                        <div className="task-title small" key={f.id}>
+                          {f.title} <span className="muted">· {f.folder}</span>
+                          {f.publishAt ? <span className="muted"> · hẹn {dateTime(f.publishAt)}</span> : null}
+                        </div>
+                      ))}
+                      {t.moreFiles > 0 && <div className="muted small">… và {t.moreFiles} file nữa</div>}
+                    </>
+                  ) : (
+                    <>
+                      {t.title && <div className="task-title small">{t.title}</div>}
+                      {t.suggest && (
+                        <div className="small">
+                          Gợi ý đăng: <b>{t.suggest.title}</b> (đã sẵn sàng ở tab Upload)
+                        </div>
+                      )}
+                    </>
                   )}
                   {t.hint && <div className="muted small">{t.hint}</div>}
                 </div>
                 <div>
+                  {t.kind === 'unlinked' && (
+                    <>
+                      <a className="btn small" href="#/uploads?hidden=1">
+                        Tab Upload
+                      </a>{' '}
+                      <button className="btn ghost small" onClick={() => api.openFolder(t.jobId)}>
+                        Mở thư mục
+                      </button>
+                    </>
+                  )}
                   {t.pinUrl && (
-                    <a className="btn small" href={t.pinUrl} target="_blank" rel="noreferrer">
+                    <a className="btn ghost small" href={t.pinUrl} target="_blank" rel="noreferrer">
                       Mở để ghim ↗
                     </a>
                   )}
@@ -137,7 +162,33 @@ export default function Schedule() {
                       {sending[t.jobId] ? 'Đang đưa vào hàng upload…' : 'Đăng ngay'}
                     </button>
                   )}
-                  {(t.jobId || t.suggest) && !t.pinUrl && (
+                  {t.kind === 'broken' && t.jobId && (
+                    <button
+                      className="btn small"
+                      disabled={!!sending[t.jobId]}
+                      onClick={async () => {
+                        if (
+                          !window.confirm(
+                            `Upload lại video này?\n\nTool sẽ tạo MỘT VIDEO MỚI trên kênh (tốn ~1600 unit quota).\nVideo cũ còn trên kênh thì xoá trong Studio trước, nếu không sẽ có 2 video trùng.\n\n${t.title || ''}`
+                          )
+                        )
+                          return;
+                        setSending((m) => ({ ...m, [t.jobId]: true }));
+                        try {
+                          await api.reupload(t.jobId);
+                          setErr('');
+                          load(true);
+                        } catch (e) {
+                          setErr(e.message);
+                        } finally {
+                          setSending((m) => ({ ...m, [t.jobId]: false }));
+                        }
+                      }}
+                    >
+                      {sending[t.jobId] ? 'Đang đưa vào hàng upload…' : 'Upload lại'}
+                    </button>
+                  )}
+                  {!['unlinked', 'broken'].includes(t.kind) && (t.jobId || t.suggest) && !t.pinUrl && (
                     <a
                       className="btn small"
                       href={`#/uploads?channel=${encodeURIComponent(t.channelId || '')}${t.jobId || (t.suggest && t.suggest.jobId) ? `&job=${t.jobId || t.suggest.jobId}` : ''}`}
@@ -165,16 +216,16 @@ export default function Schedule() {
       <div className="card">
         <h2>Nhịp đăng từng kênh</h2>
         <div className="table-wrap">
-          <table>
+          <table className="tbl-channels">
             <thead>
               <tr>
                 <th>Kênh</th>
                 <th>Nhịp thường</th>
                 <th>Lần đăng cuối</th>
                 <th>Lịch tiếp theo</th>
-                <th className="r">Hẹn trên YT</th>
+                <th className="r">Hẹn YT</th>
                 <th className="r">Kế hoạch</th>
-                <th className="r">Sẵn sàng upload</th>
+                <th className="r">Sẵn sàng</th>
                 <th className="r">Chờ dựng</th>
                 <th>Tình trạng</th>
               </tr>

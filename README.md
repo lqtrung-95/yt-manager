@@ -71,7 +71,7 @@ Cách dùng:
 
 - `pinnedComment` trong upload.json (tab Studio tự lấy từ mục "Bình luận ghim" của gói đăng).
 - Khi video **đã công khai**, tool tự đăng bình luận đó bằng tên kênh (mặc định kiểm tra mỗi 10 phút khi tool đang chạy, đổi trong Cài đặt). Bấm **Đăng bình luận** ở tab Upload nếu muốn đăng ngay. Tool không đăng trùng nếu kênh đã có bình luận đó.
-- **API YouTube không có lệnh ghim**, nên sau khi đăng, tool hiện nút **Mở để ghim ↗**: trang video mở với bình luận được tô sáng, bạn bấm ⋮ → Ghim, rồi bấm **Đã ghim** trong tool. Trang Lịch đăng nhắc 📌 cho đến khi bạn bấm Đã ghim.
+- **API YouTube không có lệnh ghim**, nên sau khi đăng, tool hiện nút **Mở để ghim ↗**: trang video mở với bình luận được tô sáng, bạn bấm ⋮ → Ghim, rồi bấm **Đã ghim** trong tool. Nhắc 📌 trong Lịch đăng **mặc định tắt** (kênh nhỏ chưa có bình luận thì nhắc chỉ rối mắt): bật lại bằng ô “Nhắc ghim bình luận trong Lịch đăng” ở Cài đặt — khi bật, tool nhắc cho tới khi bạn bấm Đã ghim.
 - Cần quyền phụ đề/bình luận (`youtube.force-ssl`): kênh nào chưa có, vào Cài đặt bấm "Kết nối lại". Mỗi bình luận ~52 unit quota.
 
 ## Lịch đăng (tab “Lịch đăng”)
@@ -82,6 +82,7 @@ Cách dùng:
   - 🎬 tập có lịch sắp tới mà chưa dựng video
   - 📅 kênh tới lượt đăng: đã qua “lần đăng cuối + nhịp thường” mà chưa có lịch nào. Tool gợi ý tập đã sẵn sàng.
   - ✅ video đã hẹn giờ trên YouTube sẽ tự lên hôm nay (chỉ để biết)
+  - ⚠️ upload.json ghi kênh chưa kết nối (hoặc thiếu `channel`): file đó đang bị ẩn khỏi tab Upload nên video không lên lịch và không upload được. Sửa `channel` trong file cho đúng alias / ID / tên kênh, hoặc đặt alias đó cho kênh trong Cài đặt; bấm **Tab Upload** để xem các tập đang ẩn.
 - **Nhịp đăng từng kênh**: nhịp thường là khoảng cách trung vị giữa 10 video công khai gần nhất. Bảng có lần đăng cuối, lịch tiếp theo, số tập sẵn sàng / chờ dựng.
 - **Lịch 7 / 14 / 30 ngày**: mỗi kênh một hàng. Ô xanh lá là đã đăng, xanh dương là đã hẹn trên YouTube, vàng là kế hoạch trong upload.json, viền đứt là kế hoạch chưa dựng video.
 - Số việc hôm nay hiện trên menu **Lịch đăng**.
@@ -137,6 +138,13 @@ Trong thư mục của mỗi tập (thư mục có file video), tạo file `uplo
 Tab **Upload** cũng đối chiếu với video trên kênh theo cùng quy tắc như tab Studio. Job nào đã có trên kênh hiện **Đã có trên kênh** và không upload được. Bấm **Đánh dấu xong** (hoặc *Đánh dấu N video đã có trên kênh là xong*) thì tool ghi `upload.result.json` cạnh video để lần sau khỏi đối chiếu lại. Bấm **Không phải** nếu tool khớp nhầm. Upload.json tạo từ tab Studio tự dùng kênh bạn đã chọn cho studio, kể cả khi alias kênh khác alias gợi ý.
 
 Vào tab **Upload** → **Quét lại** → bấm **Upload** từng tập hoặc chọn nhiều tập rồi bấm **Upload đã chọn**. Upload xong, tool ghi `upload.result.json` (link video) cạnh file video nên sẽ không upload trùng. Rớt mạng giữa chừng thì bấm Upload lại, tool chạy tiếp từ chỗ dừng.
+
+Dải chip **Kênh** ở tab Upload luôn liệt kê mọi kênh đã kết nối, kể cả kênh đang có 0 tập trong bộ lọc đang xem (số trong ngoặc là số tập của kênh trong bộ lọc đó). Bấm vào kênh 0 tập sẽ hiện lý do: còn bao nhiêu tập đã lên kênh / đang ẩn / chưa có upload.json — nên một kênh mới chưa đăng gì vẫn nhìn thấy trong danh sách thay vì biến mất.
+
+**Video YouTube báo lỗi sau khi upload.** API upload trả 200 ngay khi nhận file, nhưng YouTube xử lý tiếp: video có thể bị đánh lỗi (*video quá dài* khi kênh chưa xác minh, codec hỏng, bị từ chối vì bản quyền…) hoặc chính bạn xoá nó trong Studio. Tool đọc lại trạng thái thật (`videos.list`) khi quét (mỗi video 10 phút một lần) và có chip **Kiểm tra lỗi YouTube** trong tab Upload để kiểm ngay (1 unit cho mỗi 50 video):
+
+- Video lỗi / bị xoá hiện dòng đỏ “🔴 YouTube báo: …” trong mục **Đã lên kênh**, đồng thời thành việc gấp trong **Lịch đăng**.
+- Bấm **Upload lại** ở video đó (hoặc ở việc trong Lịch đăng): tool đổi tên `upload.result.json` cũ thành `upload.result.<thời gian>.json` để còn tra cứu, bỏ đánh dấu “đã xong” rồi upload lại thành **một video mới**. Video cũ còn trên kênh thì xoá trong Studio trước, nếu không sẽ có 2 video trùng nội dung. Mỗi lần upload lại tốn ~1600 unit quota.
 
 Thư mục được quét mặc định: `D:\Youtube` (sửa trong Cài đặt).
 

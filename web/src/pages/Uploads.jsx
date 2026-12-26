@@ -169,7 +169,7 @@ function CopyBtn({ label, text }) {
   );
 }
 
-export default function Uploads({ state }) {
+export default function Uploads({ state, channels = [] }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [filter, setFilter] = useState('todo');
@@ -188,6 +188,7 @@ export default function Uploads({ state }) {
       const q = new URLSearchParams((window.location.hash.split('?')[1] || ''));
       const ch = q.get('channel');
       const job = q.get('job');
+      if (q.get('hidden') === '1') setShowHidden(true);
       if (ch) setChFilter(ch);
       if (job) {
         setFocusJob(job);
@@ -232,6 +233,16 @@ export default function Uploads({ state }) {
     return () => clearInterval(timer.current);
   }, []);
 
+  // Đọc lại trạng thái thật của video đã lên kênh: YouTube xử lý SAU khi upload API trả 200 nên video
+  // có thể bị lỗi ("quá dài" khi kênh chưa xác minh...) hoặc bị xoá. Server bỏ qua video vừa kiểm
+  // trong 10 phút nên mở lại tab này không tốn thêm quota.
+  useEffect(() => {
+    api
+      .checkVideos(null, false)
+      .then(() => load())
+      .catch(() => {});
+  }, []);
+
   async function scan() {
     setErr('');
     try {
@@ -263,12 +274,36 @@ export default function Uploads({ state }) {
     }
   }
 
+  // Upload lại: video đã lên kênh nhưng hỏng / bị xoá / sai nội dung → tạo video mới
+  async function reuploadJob(j) {
+    const msg =
+      `Upload lại "${j.title || j.folderName}"?\n\n` +
+      'Tool sẽ tạo MỘT VIDEO MỚI trên kênh (tốn ~1600 unit quota, thời gian tải lên như lần đầu).\n' +
+      'File kết quả cũ được đổi tên để tra cứu, không mất.\n' +
+      (j.result && j.result.videoId ? 'Video cũ còn trên kênh thì xoá trong YouTube Studio trước, nếu không kênh sẽ có 2 video trùng nội dung.' : '');
+    if (!window.confirm(msg)) return;
+    setErr('');
+    try {
+      const r = await api.reupload(j.id);
+      if (!r.started) setErr('Đã bỏ đánh dấu xong nhưng chưa đưa vào hàng upload được - bấm Upload lại lần nữa.');
+      load();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
   if (!data) return <div className="page">Đang quét thư mục…</div>;
   const allJobs = data.jobs;
   const hiddenJobs = allJobs.filter((j) => j.hiddenReason && !['uploading', 'queued'].includes(j.status));
+  // Ẩn vì kênh trong upload.json không nhận ra = lỗi cấu hình, phải báo rõ (khác ẩn có chủ ý)
+  const unlinkedJobs = hiddenJobs.filter((j) => ['channel-unresolved', 'no-channel'].includes(j.hiddenCode));
+  const hiddenByChoice = hiddenJobs.length - unlinkedJobs.length;
   const jobs = showHidden ? allJobs : allJobs.filter((j) => !hiddenJobs.includes(j));
   const counts = jobs.reduce((m, j) => ({ ...m, [j.status]: (m[j.status] || 0) + 1 }), {});
   const isPosted = (j) => j.status === 'done' || j.status === 'on-channel';
+  const ytBad = (j) => !!(j.ytCheck && ['failed', 'rejected', 'deleted'].includes(j.ytCheck.state));
+  const brokenJobs = jobs.filter(ytBad);
+  const postedCount = jobs.filter(isPosted).length;
   const shown = jobs.filter((j) =>
     filter === 'all' ? true : filter === 'done' ? isPosted(j) : filter === 'waiting' ? j.status === 'waiting' : !isPosted(j) && j.status !== 'waiting'
   );
@@ -276,6 +311,9 @@ export default function Uploads({ state }) {
   const chKey = (j) => j.channelId || '__none';
   const chTitle = (j) => j.channelTitle || (j.channelRef ? `Chưa nhận ra kênh "${j.channelRef}"` : 'Chưa ghi kênh');
   const chCounts = new Map();
+  // Kênh đã kết nối luôn có chip, kể cả khi không có tập nào trong bộ lọc đang xem,
+  // để không có chuyện "kênh biến mất khỏi tab Upload" khó hiểu.
+  for (const c of channels) chCounts.set(c.id, { key: c.id, title: c.title, n: 0 });
   for (const j of shown) {
     const k = chKey(j);
     if (!chCounts.has(k)) chCounts.set(k, { key: k, title: chTitle(j), n: 0 });
@@ -284,6 +322,25 @@ export default function Uploads({ state }) {
   const chList = [...chCounts.values()].sort((a, b) => a.title.localeCompare(b.title));
   const activeCh = chFilter !== 'all' && !chCounts.has(chFilter) ? 'all' : chFilter;
   const visible = shown.filter((j) => activeCh === 'all' || chKey(j) === activeCh);
+  const FILTER_LABEL = { todo: 'Chưa upload', waiting: 'Chờ dựng video', done: 'Đã lên kênh', all: 'Tất cả' };
+  // Lý do trống: nói rõ kênh này có gì, đang bị bộ lọc nào giấu, để không tưởng là tool bỏ sót
+  const emptyText = (() => {
+    if (!jobs.length) return 'Chưa thấy file upload.json nào trong các thư mục theo dõi. Bấm “Cách tạo upload.json”.';
+    if (activeCh === 'all') return `Không có mục nào trong bộ lọc “${FILTER_LABEL[filter]}”.`;
+    const name = (chList.find((c) => c.key === activeCh) || {}).title || 'Kênh này';
+    const mine = jobs.filter((j) => chKey(j) === activeCh);
+    const posted = mine.filter(isPosted).length;
+    const pending = mine.filter((j) => !isPosted(j) && j.status !== 'waiting').length;
+    const waiting = mine.filter((j) => j.status === 'waiting').length;
+    const hidden = hiddenJobs.filter((j) => chKey(j) === activeCh).length;
+    const parts = [`Kênh ${name} chưa có tập nào trong bộ lọc “${FILTER_LABEL[filter]}”.`];
+    if (posted && filter !== 'done') parts.push(`${posted} tập đã lên kênh (chip “Đã lên kênh”).`);
+    if (pending && filter !== 'todo') parts.push(`${pending} tập chưa upload (chip “Chưa upload”).`);
+    if (waiting && filter !== 'waiting') parts.push(`${waiting} tập chờ dựng video.`);
+    if (!mine.length && hidden) parts.push(`${hidden} tập đang ẩn (studio đã ẩn / tập đã ẩn / kênh chưa kết nối).`);
+    if (!mine.length && !hidden) parts.push('Kênh này chưa có upload.json nào — tạo ở tab Studio → upload.');
+    return parts.join(' ');
+  })();
   const groupMap = new Map();
   for (const j of visible) {
     const k = chKey(j);
@@ -413,31 +470,52 @@ export default function Uploads({ state }) {
       )}
 
       <div className="toolbar">
-        {[
-          ['todo', `Chưa upload (${jobs.filter((j) => !isPosted(j) && j.status !== 'waiting').length})`],
-          ['waiting', `Chờ dựng video (${counts.waiting || 0})`],
-          ['done', `Đã lên kênh (${jobs.filter(isPosted).length})`],
-          ['all', `Tất cả (${jobs.length})`]
-        ].map(([k, l]) => (
-          <button key={k} className={`chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>
-            {l}
-          </button>
-        ))}
-        {onChannel.length > 0 && (
-          <button className="chip" title="Ghi upload.result.json cạnh các video này để chúng không hiện là chưa upload nữa" onClick={markAll}>
-            Đánh dấu {onChannel.length} video đã có trên kênh là xong
-          </button>
-        )}
-        {qcIds.length > 0 && (
-          <button className="chip" onClick={() => runQc(qcIds)}>
-            Soát {qcIds.length} video chưa soát
-          </button>
-        )}
-        {readyIds.length > 0 && (
-          <button className="chip" onClick={() => setSelected(new Set(readyIds))}>
-            Chọn tất cả sẵn sàng ({readyIds.length})
-          </button>
-        )}
+        <div className="toolbar-group">
+          {[
+            ['todo', `Chưa upload (${jobs.filter((j) => !isPosted(j) && j.status !== 'waiting').length})`],
+            ['waiting', `Chờ dựng video (${counts.waiting || 0})`],
+            ['done', `Đã lên kênh (${jobs.filter(isPosted).length})`],
+            ['all', `Tất cả (${jobs.length})`]
+          ].map(([k, l]) => (
+            <button key={k} className={`chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <div className="toolbar-actions">
+          {onChannel.length > 0 && (
+            <button className="btn ghost small" title="Ghi upload.result.json cạnh các video này để chúng không hiện là chưa upload nữa" onClick={markAll}>
+              Đánh dấu {onChannel.length} video đã có trên kênh
+            </button>
+          )}
+          {qcIds.length > 0 && (
+            <button className="btn ghost small" onClick={() => runQc(qcIds)}>
+              Soát {qcIds.length} video
+            </button>
+          )}
+          {readyIds.length > 0 && (
+            <button className="btn ghost small" onClick={() => setSelected(new Set(readyIds))}>
+              Chọn {readyIds.length} tập sẵn sàng
+            </button>
+          )}
+          {postedCount > 0 && (
+            <button
+              className="btn ghost small"
+              title="Đọc lại trạng thái thật của các video đã lên kênh (YouTube xử lý sau khi upload nên có thể lỗi hoặc đã bị xoá). Tốn 1 unit cho mỗi 50 video."
+              onClick={async () => {
+                setErr('');
+                try {
+                  await api.checkVideos(null, true);
+                  load();
+                } catch (e) {
+                  setErr(e.message);
+                }
+              }}
+            >
+              Kiểm tra lỗi YouTube ({postedCount})
+            </button>
+          )}
+        </div>
       </div>
 
       {needExtras.length > 0 && (
@@ -452,9 +530,42 @@ export default function Uploads({ state }) {
         </Banner>
       )}
 
-      {hiddenJobs.length > 0 && (
+      {brokenJobs.length > 0 && (
+        <Banner kind="error">
+          <b>{brokenJobs.length} video đã upload nhưng YouTube báo lỗi hoặc không còn trên kênh:</b>{' '}
+          {brokenJobs
+            .slice(0, 3)
+            .map((j) => j.title || j.folderName)
+            .join(' · ')}
+          {brokenJobs.length > 3 ? ` … +${brokenJobs.length - 3}` : ''}. Bấm <b>Upload lại</b> ở từng video hoặc{' '}
+          <button className="link-btn small" style={{ color: 'var(--accent)' }} onClick={() => setFilter('done')}>
+            xem trong mục “Đã lên kênh”
+          </button>
+          .
+        </Banner>
+      )}
+
+      {unlinkedJobs.length > 0 && !showHidden && (
+        <Banner kind="warn">
+          <b>{unlinkedJobs.length} upload.json chưa gắn được kênh nên đang bị ẩn:</b>{' '}
+          {[...new Set(unlinkedJobs.map((j) => j.channelRef || 'thiếu "channel"'))].join(', ')}. Sửa mục <code>channel</code> trong file cho đúng alias/ID kênh, hoặc đặt alias
+          đó cho kênh trong Cài đặt.{' '}
+          <button
+            className="link-btn small"
+            style={{ color: 'var(--accent)' }}
+            onClick={() => {
+              setShowHidden(true);
+              setFilter('all');
+            }}
+          >
+            Xem các tập này
+          </button>
+        </Banner>
+      )}
+
+      {hiddenByChoice > 0 && (
         <div className="muted small" style={{ marginBottom: 8 }}>
-          Đang ẩn {hiddenJobs.length} tập của studio đã ẩn / tập đã ẩn / kênh chưa kết nối.{' '}
+          Đang ẩn {hiddenByChoice} tập của studio đã ẩn / tập đã ẩn.{' '}
           <button className="link-btn small" style={{ color: 'var(--accent)' }} onClick={() => setShowHidden(!showHidden)}>
             {showHidden ? 'Ẩn lại' : 'Hiện ra'}
           </button>
@@ -468,16 +579,29 @@ export default function Uploads({ state }) {
             Tất cả kênh ({shown.length})
           </button>
           {chList.map((c) => (
-            <button key={c.key} className={`chip ${activeCh === c.key ? 'on' : ''}`} onClick={() => pickChannel(c.key)}>
+            <button
+              key={c.key}
+              className={`chip ${activeCh === c.key ? 'on' : ''}`}
+              title={c.n ? undefined : `Không có tập nào trong bộ lọc “${FILTER_LABEL[filter]}”`}
+              onClick={() => pickChannel(c.key)}
+            >
               {c.title} ({c.n})
             </button>
           ))}
         </div>
       )}
 
-      {!shown.length ? (
+      {!visible.length ? (
         <div className="empty card">
-          {jobs.length ? 'Không có mục nào trong bộ lọc này.' : 'Chưa thấy file upload.json nào trong các thư mục theo dõi. Bấm “Cách tạo upload.json”.'}
+          {emptyText}
+          {activeCh !== 'all' && (
+            <>
+              {' '}
+              <button className="link-btn small" style={{ color: 'var(--accent)' }} onClick={() => pickChannel('all')}>
+                Xem tất cả kênh
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <div className="jobs">
@@ -531,6 +655,13 @@ export default function Uploads({ state }) {
                   {j.problems.length > 0 && <div className="err small">{j.problems.join(' · ')}</div>}
                   {j.warnings.length > 0 && open !== j.id && <div className="warn-text small">{j.warnings.filter((w) => w.startsWith('Không có "')).join(' · ')}</div>}
                   {j.error && <div className="err small">Lỗi: {j.error}{j.resumable ? ' (upload lại sẽ chạy tiếp từ chỗ dừng)' : ''}</div>}
+                  {ytBad(j) && (
+                    <div className="err small">
+                      🔴 YouTube báo: {j.ytCheck.reason}
+                      {j.ytCheck.at ? <span className="muted"> · kiểm tra {dateTime(j.ytCheck.at)}</span> : null}
+                    </div>
+                  )}
+                  {j.ytCheck && j.ytCheck.state === 'processing' && <div className="muted small">YouTube đang xử lý video…</div>}
                   {j.match && ['on-channel', 'maybe'].includes(j.status) && (
                     <div className={`match small ${j.status === 'maybe' ? 'maybe' : 'ok'}`}>
                       {j.status === 'maybe' ? 'Có thể đã đăng là' : '✓ Đã có trên kênh:'} “
@@ -582,6 +713,15 @@ export default function Uploads({ state }) {
                   {['queued', 'uploading'].includes(j.status) && (
                     <button className="btn ghost small" onClick={() => api.cancelUpload(j.id).then(load)}>
                       Huỷ
+                    </button>
+                  )}
+                  {['done', 'on-channel'].includes(j.status) && (
+                    <button
+                      className={`btn small ${ytBad(j) ? '' : 'ghost'}`}
+                      title="Tạo video mới từ file này (dùng khi video cũ hỏng, bị xoá hoặc sai nội dung)"
+                      onClick={() => reuploadJob(j)}
+                    >
+                      Upload lại
                     </button>
                   )}
                   <button className="btn ghost small" onClick={() => api.openFolder(j.id)} title={j.folder}>

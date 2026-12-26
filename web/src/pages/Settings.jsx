@@ -8,6 +8,7 @@ export default function Settings({ state, channels, reload }) {
   const [refreshHours, setRefreshHours] = useState(state.config.refreshHours);
   const [autoMin, setAutoMin] = useState(state.config.autoUploadMinutes);
   const [commentMin, setCommentMin] = useState(state.config.autoCommentMinutes ?? 10);
+  const [pinReminders, setPinReminders] = useState(!!state.config.pinCommentReminders);
   const [depth, setDepth] = useState(state.config.scanMaxDepth);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -24,6 +25,7 @@ export default function Settings({ state, channels, reload }) {
         refreshHours: Number(refreshHours),
         autoUploadMinutes: Number(autoMin),
         autoCommentMinutes: Number(commentMin),
+        pinCommentReminders: pinReminders,
         scanMaxDepth: Number(depth)
       });
       setMsg('Đã lưu cài đặt');
@@ -99,6 +101,13 @@ export default function Settings({ state, channels, reload }) {
           <label>
             Tự đăng bình luận ghim khi video công khai, kiểm tra mỗi (phút, 0 = tắt)
             <input type="number" min={0} max={1440} value={commentMin} onChange={(e) => setCommentMin(e.target.value)} />
+          </label>
+          <label>
+            Nhắc ghim bình luận trong Lịch đăng
+            <span className="row" style={{ gap: 8 }}>
+              <input type="checkbox" checked={pinReminders} onChange={(e) => setPinReminders(e.target.checked)} />
+              <span className="muted">API không ghim được. Tắt cho gọn nếu kênh chưa có bình luận.</span>
+            </span>
           </label>
         </div>
         <button className="btn" onClick={save}>

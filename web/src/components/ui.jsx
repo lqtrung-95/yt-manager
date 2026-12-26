@@ -1,13 +1,15 @@
-import { delta, pct } from '../format';
+import { delta, num, pct } from '../format';
 
 export function Delta({ cur, prev, invert = false }) {
   const d = delta(cur, prev);
   if (d === null) return null;
   const up = d >= 0;
   const good = invert ? !up : up;
+  // Tăng hơn 10 lần thì hiện "1.338×" cho dễ đọc hơn "133773%"
+  const big = Math.abs(d) >= 10;
   return (
-    <span className={`delta ${good ? 'good' : 'bad'}`} title="So với 28 ngày trước đó">
-      {up ? '▲' : '▼'} {pct(Math.abs(d))}
+    <span className={`delta ${good ? 'good' : 'bad'}`} title={`So với 28 ngày trước đó: ${up ? '+' : '−'}${pct(Math.abs(d))}`}>
+      {up ? '▲' : '▼'} {big ? `${num(Math.abs(d))}×` : pct(Math.abs(d))}
     </span>
   );
 }

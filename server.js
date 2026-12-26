@@ -222,6 +222,15 @@ async function route(req, res) {
     const body = await readBody(req);
     return send(res, 200, { added: qc.enqueue((body.ids || []).map((id) => uploader.findJob(id))) });
   }
+  if (p === '/api/uploads/check-videos' && m === 'POST') {
+    // đọc lại trạng thái thật trên YouTube (video có thể bị lỗi/bị xoá sau khi API upload trả 200)
+    const body = await readBody(req);
+    try {
+      return send(res, 200, await uploader.checkVideos({ ids: body.ids || null, force: body.force !== false }));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
   mm = p.match(/^\/api\/uploads\/(\w+)\/qc-report$/);
   if (mm && m === 'GET') {
     const f = qc.reportFile(mm[1]);
@@ -236,6 +245,15 @@ async function route(req, res) {
     try {
       const body = await readBody(req);
       return send(res, 200, uploader.markDone(mm[1], body.videoId));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/reupload$/);
+  if (mm && m === 'POST') {
+    try {
+      const body = await readBody(req);
+      return send(res, 200, await uploader.reupload(mm[1], { start: body.start !== false }));
     } catch (e) {
       return send(res, 400, { error: e.message });
     }

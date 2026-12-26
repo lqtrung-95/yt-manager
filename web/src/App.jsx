@@ -64,7 +64,7 @@ export default function App() {
   if (!state) page = <div className="page">{err ? <Banner kind="error">{err}</Banner> : 'Đang tải…'}</div>;
   else if (route.startsWith('/channel/')) page = <ChannelDetail id={route.split('/')[2]} />;
   else if (route === '/focus') page = <Focus />;
-  else if (route === '/uploads') page = <Uploads state={state} />;
+  else if (route === '/uploads') page = <Uploads state={state} channels={channels} />;
   else if (route === '/schedule') page = <Schedule />;
   else if (route === '/studios') page = <Studios channels={channels} />;
   else if (route === '/settings') page = <Settings state={state} channels={channels} reload={reload} />;
