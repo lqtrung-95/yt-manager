@@ -70,6 +70,165 @@ function CommentRow({ j, reload }) {
   );
 }
 
+function RelatedRow({ j, reload }) {
+  const [open, setOpen] = useState(false);
+  const [opts, setOpts] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [url, setUrl] = useState('');
+  const r = (j.result && j.result.related) || null;
+  const uploaded = !!(j.result && j.result.videoId);
+  const current = j.related;
+
+  async function load() {
+    setOpen(true);
+    setMsg('');
+    try {
+      setOpts(await api.relatedOptions(j.id));
+    } catch (e) {
+      setMsg(e.message);
+    }
+  }
+  async function choose(body) {
+    setBusy(true);
+    setMsg('');
+    try {
+      await api.setRelated(j.id, body);
+      setOpen(false);
+      setUrl('');
+      reload();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function act(fn) {
+    setBusy(true);
+    setMsg('');
+    try {
+      await fn();
+      reload();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const name = current ? current.title || (j.relatedVideoId ? `youtu.be/${j.relatedVideoId}` : 'tập dài') : null;
+  return (
+    <div className={`small match ${r && r.attached ? 'ok' : uploaded && j.relatedVideoId ? 'maybe' : ''}`}>
+      <span className="muted">🔗 Video dài liên kết:</span>
+      {current ? (
+        <>
+          {j.relatedVideoId ? (
+            <a href={`https://youtu.be/${j.relatedVideoId}`} target="_blank" rel="noreferrer" className="ellipsis" style={{ maxWidth: 360 }} title={name}>
+              {name}
+            </a>
+          ) : (
+            <span className="ellipsis" style={{ maxWidth: 360 }} title={name}>
+              {name}
+            </span>
+          )}
+          {j.relatedPending && <span className="muted">· chờ tập dài lên kênh rồi tự chèn link</span>}
+          {uploaded && j.relatedVideoId && (
+            <>
+              {r && r.descDone ? (
+                <span className="muted">· ✓ đã chèn link vào mô tả</span>
+              ) : (
+                <button className="btn ghost small" disabled={busy} onClick={() => act(() => api.syncRelated(j.id))}>
+                  Chèn link vào mô tả
+                </button>
+              )}
+              {r && r.attached ? (
+                <span>· ✓ Đã gắn "Video liên quan"</span>
+              ) : (
+                <>
+                  <a className="btn small" href={`https://studio.youtube.com/video/${j.result.videoId}/edit`} target="_blank" rel="noreferrer">
+                    Gắn video liên quan ↗
+                  </a>
+                  <span className="muted">(mục "Video liên quan" → chọn video → Lưu)</span>
+                  <button className="btn ghost small" disabled={busy} onClick={() => act(() => api.markRelatedAttached(j.id))}>
+                    Đã gắn
+                  </button>
+                </>
+              )}
+            </>
+          )}
+          {!open && (
+            <button className="btn ghost small" onClick={load}>
+              Đổi
+            </button>
+          )}
+          {!open && (
+            <button className="btn ghost small" disabled={busy} onClick={() => choose({ clear: true })}>
+              Bỏ
+            </button>
+          )}
+        </>
+      ) : (
+        !open && (
+          <button className="btn small" onClick={load}>
+            Chọn video dài
+          </button>
+        )
+      )}
+      {open && (
+        <>
+          {!opts && !msg && <span className="muted">Đang đọc video của kênh…</span>}
+          {opts && (
+            <select
+              disabled={busy}
+              defaultValue=""
+              onChange={(e) => {
+                const v = e.target.value;
+                if (!v) return;
+                const [kind, id] = v.split(':');
+                const title = e.target.selectedOptions[0].dataset.title;
+                choose(kind === 'job' ? { jobId: id } : { videoId: id, title });
+              }}
+            >
+              <option value="">— chọn video dài —</option>
+              {opts.videos.length > 0 && (
+                <optgroup label="Trên kênh">
+                  {opts.videos.map((v) => (
+                    <option key={v.id} value={`yt:${v.id}`} data-title={v.title}>
+                      {v.title}
+                      {v.privacy !== 'public' ? (v.publishAt ? ` (hẹn ${dateTime(v.publishAt)})` : ` (${v.privacy})`) : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {opts.planned.length > 0 && (
+                <optgroup label="Trên máy, chưa upload">
+                  {opts.planned.map((x) => (
+                    <option key={x.id} value={`job:${x.id}`}>
+                      {x.title}
+                      {x.publishAt ? ` (${dateTime(x.publishAt)})` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          )}
+          <input placeholder="hoặc dán link / ID video" value={url} onChange={(e) => setUrl(e.target.value)} style={{ width: 200 }} />
+          {url && (
+            <button className="btn small" disabled={busy} onClick={() => choose({ url })}>
+              Dùng link này
+            </button>
+          )}
+          <button className="btn ghost small" onClick={() => setOpen(false)}>
+            Huỷ
+          </button>
+          {opts && opts.error && <span className="warn-text">Không đọc được video trên kênh: {opts.error}</span>}
+        </>
+      )}
+      {msg && <span className="warn-text">{msg}</span>}
+    </div>
+  );
+}
+
 function ExtrasRow({ j, reload, setErr }) {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState(null);
@@ -677,6 +836,7 @@ export default function Uploads({ state, channels = [] }) {
                       </button>
                     </div>
                   )}
+                  {(j.short || j.related) && !['on-channel', 'maybe'].includes(j.status) && <RelatedRow j={j} reload={load} />}
                   {(j.result || (j.match && j.status === 'on-channel')) && j.pinnedComment && <CommentRow j={j} reload={load} />}
                   {(j.result || (j.match && j.status === 'on-channel')) && (j.captions.length > 0 || j.localizations) && (
                     <ExtrasRow j={j} reload={load} setErr={setErr} />

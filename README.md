@@ -74,6 +74,14 @@ Cách dùng:
 - **API YouTube không có lệnh ghim**, nên sau khi đăng, tool hiện nút **Mở để ghim ↗**: trang video mở với bình luận được tô sáng, bạn bấm ⋮ → Ghim, rồi bấm **Đã ghim** trong tool. Nhắc 📌 trong Lịch đăng **mặc định tắt** (kênh nhỏ chưa có bình luận thì nhắc chỉ rối mắt): bật lại bằng ô “Nhắc ghim bình luận trong Lịch đăng” ở Cài đặt — khi bật, tool nhắc cho tới khi bạn bấm Đã ghim.
 - Cần quyền phụ đề/bình luận (`youtube.force-ssl`): kênh nào chưa có, vào Cài đặt bấm "Kết nối lại". Mỗi bình luận ~52 unit quota.
 
+## Short → video dài (liên kết)
+
+YouTube **không cho API gắn "Video liên quan"** của Shorts, nên tool làm mọi thứ còn lại:
+
+- Ở tab Upload, mỗi Short (có `#shorts`, hoặc thuộc studio POV / Phát minh / Invent / Flag Frenzy) có dòng **🔗 Video dài liên kết → Chọn video dài**: chọn video trên kênh, một tập dài **chưa upload** trên máy, hoặc dán link. Cũng có thể ghi sẵn `"relatedVideo": "<ID hoặc link>"` trong upload.json.
+- Khi cả Short và video dài đã lên kênh, tool tự thêm dòng `▶ Xem bản đầy đủ: https://youtu.be/…` vào **đầu mô tả** Short (~51 unit) và vào **bình luận ghim**. Nếu chọn tập dài chưa lên kênh, bình luận chờ tối đa 2 ngày để có link. Đổi video khác thì dòng link cũ được thay.
+- Sau đó bấm **Gắn video liên quan ↗** (mở trang sửa Short trong Studio → mục "Video liên quan" → chọn → Lưu) rồi bấm **Đã gắn**. Trang Lịch đăng nhắc 🔗 trong 14 ngày cho tới khi bạn bấm Đã gắn.
+
 ## Lịch đăng (tab “Lịch đăng”)
 
 - **Hôm nay**: việc cần làm, xếp theo mức gấp:
@@ -127,6 +135,7 @@ Trong thư mục của mỗi tập (thư mục có file video), tạo file `uplo
 | `publishAt` | hẹn giờ công khai, mặc định giờ Việt Nam; video để private đến giờ đó. Nếu giờ hẹn đã qua (hoặc còn dưới 15 phút), tập hiện **Trễ giờ hẹn** và nút **Upload ngay**: upload xong công khai luôn, bỏ giờ hẹn |
 | `playlist` / `playlistName` | ID playlist `PL…`, hoặc tên playlist đã có trên kênh |
 | `audioLanguage` | ngôn ngữ âm thanh nếu khác ngôn ngữ tiêu đề (vd `zh-Hans`) |
+| `relatedVideo` | Short: ID hoặc link video dài để tự chèn link vào mô tả + bình luận và nhắc gắn "Video liên quan" |
 | `pinnedComment` | chỉ để nhắc: API không ghim được bình luận, bạn tự đăng và ghim |
 | `categoryId` | 1 Phim & hoạt hình, 22 Con người & blog, 24 Giải trí, 27 Giáo dục, 28 Khoa học & công nghệ |
 | `language` | `vi`, `en`, `ja`, `ko`, `zh-Hans`… |

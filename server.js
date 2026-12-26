@@ -258,6 +258,39 @@ async function route(req, res) {
       return send(res, 400, { error: e.message });
     }
   }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/related$/);
+  if (mm && m === 'GET') {
+    try {
+      return send(res, 200, await uploader.relatedOptions(mm[1]));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  if (mm && m === 'POST') {
+    try {
+      const body = await readBody(req);
+      return send(res, 200, uploader.setRelated(mm[1], body.clear ? null : body));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/related-sync$/);
+  if (mm && m === 'POST') {
+    try {
+      return send(res, 200, (await uploader.syncRelated(mm[1])) || {});
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/related-attached$/);
+  if (mm && m === 'POST') {
+    try {
+      const body = await readBody(req);
+      return send(res, 200, uploader.markRelatedAttached(mm[1], body.attached !== false));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
   mm = p.match(/^\/api\/uploads\/(\w+)\/comment$/);
   if (mm && m === 'POST') {
     try {

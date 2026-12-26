@@ -30,6 +30,10 @@ export const api = {
   uploadLog: () => request('GET', '/api/uploads/log'),
   markDone: (id, videoId) => request('POST', `/api/uploads/${id}/mark-done`, { videoId }),
   postComment: (id) => request('POST', `/api/uploads/${id}/comment`, {}),
+  relatedOptions: (id) => request('GET', `/api/uploads/${id}/related`),
+  setRelated: (id, body) => request('POST', `/api/uploads/${id}/related`, body),
+  syncRelated: (id) => request('POST', `/api/uploads/${id}/related-sync`, {}),
+  markRelatedAttached: (id, attached = true) => request('POST', `/api/uploads/${id}/related-attached`, { attached }),
   markPinned: (id) => request('POST', `/api/uploads/${id}/pinned`, {}),
   pushExtras: (id) => request('POST', `/api/uploads/${id}/push-extras`, {}),
   rejectMatch: (id, videoId) => request('POST', `/api/uploads/${id}/reject-match`, { videoId })

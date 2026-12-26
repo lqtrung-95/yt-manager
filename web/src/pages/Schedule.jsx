@@ -3,7 +3,7 @@ import { ago, dateTime } from '../format';
 import { Avatar, Banner } from '../components/ui';
 import { api } from '../api';
 
-const ICON = { late: '⏰', upload: '⬆️', render: '🎬', due: '📅', auto: '✅', pin: '📌', stuck: '🔒', unlinked: '⚠️', broken: '🔴' };
+const ICON = { late: '⏰', upload: '⬆️', render: '🎬', due: '📅', auto: '✅', pin: '📌', stuck: '🔒', unlinked: '⚠️', broken: '🔴', related: '🔗' };
 const KIND = {
   published: 'Đã đăng',
   scheduled: 'Đã hẹn trên YouTube',
@@ -142,6 +142,16 @@ export default function Schedule() {
                       Mở để ghim ↗
                     </a>
                   )}
+                  {t.relatedUrl && (
+                    <>
+                      <a className="btn small" href={t.relatedUrl} target="_blank" rel="noreferrer">
+                        Gắn video liên quan ↗
+                      </a>
+                      <button className="btn ghost small" onClick={() => api.markRelatedAttached(t.jobId).then(() => setData((d) => ({ ...d, tasks: d.tasks.filter((x) => x !== t) }))).catch((e) => setErr(e.message))}>
+                        Đã gắn
+                      </button>
+                    </>
+                  )}
                   {t.kind === 'late' && t.jobId && (
                     <button
                       className="btn small"
@@ -188,7 +198,7 @@ export default function Schedule() {
                       {sending[t.jobId] ? 'Đang đưa vào hàng upload…' : 'Upload lại'}
                     </button>
                   )}
-                  {!['unlinked', 'broken'].includes(t.kind) && (t.jobId || t.suggest) && !t.pinUrl && (
+                  {!['unlinked', 'broken', 'related'].includes(t.kind) && (t.jobId || t.suggest) && !t.pinUrl && (
                     <a
                       className="btn small"
                       href={`#/uploads?channel=${encodeURIComponent(t.channelId || '')}${t.jobId || (t.suggest && t.suggest.jobId) ? `&job=${t.jobId || t.suggest.jobId}` : ''}`}
