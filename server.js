@@ -1,6 +1,10 @@
 'use strict';
 // YouTube Manager - máy chủ chạy trên máy của bạn (chỉ nghe 127.0.0.1).
+<<<<<<< HEAD
 const seedNotes = require('./lib/seed').seed(); // chạy trước khi đọc dữ liệu
+=======
+require('./lib/net').preferIPv4(); // tránh lỗi IPv6 nửa vời (UND_ERR_CONNECT_TIMEOUT)
+>>>>>>> main
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -147,6 +151,9 @@ async function route(req, res) {
   }
 
   // ---------- API ----------
+  if (p === '/api/netcheck' && m === 'GET') {
+    return send(res, 200, await require('./lib/net').diagnose());
+  }
   if (p === '/api/state' && m === 'GET') {
     const secret = config.findClientSecret();
     return send(res, 200, {
