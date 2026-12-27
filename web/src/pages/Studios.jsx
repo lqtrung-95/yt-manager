@@ -240,6 +240,11 @@ export default function Studios({ channels }) {
                 <label className="small row">
                   <input type="checkbox" checked={!!s.captions} onChange={(e) => saveProfile(s.id, { captions: e.target.checked })} /> Phụ đề (.srt)
                 </label>
+                {s.captions && (
+                  <label className="small row" title="Phụ đề CC hiện ở phía trên video để không che phụ đề cứng (tool đổi .srt sang .vtt có vị trí khi upload)">
+                    <input type="checkbox" checked={!!s.captionsTop} onChange={(e) => saveProfile(s.id, { captionsTop: e.target.checked })} /> CC lên trên
+                  </label>
+                )}
                 <button className="btn ghost small" title="Ẩn cả studio này khỏi danh sách (không xoá gì trên ổ đĩa)" onClick={() => saveProfile(s.id, { enabled: false })}>
                   Ẩn studio
                 </button>

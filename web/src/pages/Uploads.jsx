@@ -229,6 +229,40 @@ function RelatedRow({ j, reload }) {
   );
 }
 
+function CaptionsTopRow({ j, reload, setErr }) {
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState(null);
+  if (!j.captionsTop || !j.result || !j.result.videoId || !j.captions.length) return null;
+  if (j.result.captionsTopAt && !report) return <div className="small match ok">✓ Phụ đề CC đã ở phía trên video</div>;
+  async function run() {
+    setBusy(true);
+    try {
+      setReport(await api.captionsTop(j.id));
+      reload();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="small match maybe">
+      <span>Phụ đề CC đang nằm dưới, che phụ đề cứng.</span>
+      <button className="btn small" disabled={busy} onClick={run}>
+        {busy ? (j.pushing ? `${j.pushing.phase} (${j.pushing.done}/${j.pushing.total})` : 'Đang đưa lên…') : `Đưa ${j.captions.length} phụ đề lên trên`}
+      </button>
+      <span className="muted">~{j.captionsTopCost.toLocaleString('vi-VN')} unit quota</span>
+      {report && (
+        <span className={report.failed.length ? 'err' : 'warn-text'}>
+          Đã thay: {report.updated.join(', ') || '–'}
+          {report.added.length ? ` · thêm mới: ${report.added.join(', ')}` : ''}
+          {report.failed.length ? ` · lỗi: ${report.failed.join(' | ')}` : ''}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function ExtrasRow({ j, reload, setErr }) {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState(null);
@@ -339,6 +373,7 @@ export default function Uploads({ state, channels = [] }) {
   const [collapsed, setCollapsed] = useState({});
   const [showHidden, setShowHidden] = useState(false);
   const [extrasBusy, setExtrasBusy] = useState('');
+  const [topBusy, setTopBusy] = useState('');
   const [focusJob, setFocusJob] = useState(null);
 
   // Link từ trang Lịch đăng: #/uploads?channel=UC...&job=abc → lọc đúng kênh, mở và cuộn tới tập đó
@@ -530,6 +565,26 @@ export default function Uploads({ state, channels = [] }) {
     const pushed = (j.result && j.result.captionsPushed) || [];
     return n + j.captions.filter((c) => !pushed.includes(c.language)).length * 400 + 101;
   }, 0);
+  const needTop = jobs.filter((j) => j.captionsTopDue && !j.hiddenReason);
+  const topUnits = needTop.reduce((n, j) => n + j.captionsTopCost, 0);
+  async function allCaptionsTop() {
+    setErr('');
+    const fails = [];
+    for (const [i, j] of needTop.entries()) {
+      setTopBusy(`Đang đưa lên ${i + 1}/${needTop.length}: ${j.title.slice(0, 50)}…`);
+      try {
+        const r = await api.captionsTop(j.id);
+        if (r.failed.length) fails.push(`${j.folderName}: ${r.failed.join(' | ')}`);
+        if (r.failed.some((f) => /quota/i.test(f))) break;
+      } catch (e) {
+        fails.push(`${j.folderName}: ${e.message}`);
+        if (/quota/i.test(e.message)) break;
+      }
+    }
+    setTopBusy('');
+    if (fails.length) setErr(fails.join(' · '));
+    load();
+  }
   async function pushAllExtras() {
     setErr('');
     const fails = [];
@@ -689,6 +744,19 @@ export default function Uploads({ state, channels = [] }) {
         </Banner>
       )}
 
+      {needTop.length > 0 && (
+        <Banner kind="info">
+          <b>{needTop.length} video đã đăng có phụ đề CC nằm dưới, che phụ đề cứng:</b>{' '}
+          {[...new Set(needTop.map((j) => j.channelTitle || j.folderName.split(' / ')[0]))].join(', ')}.{' '}
+          <button className="btn small" disabled={!!topBusy} onClick={allCaptionsTop}>
+            {topBusy || 'Đưa phụ đề lên trên cho tất cả'}
+          </button>{' '}
+          <span className="muted small">
+            ~{topUnits.toLocaleString('vi-VN')} unit quota (hôm nay đã dùng ~{q.units}/{q.unitsLimit}) - khoảng {Math.max(1, Math.floor(9000 / Math.max(1, topUnits / needTop.length)))} video/ngày. Hết quota thì tool dừng, mai bấm tiếp.
+          </span>
+        </Banner>
+      )}
+
       {brokenJobs.length > 0 && (
         <Banner kind="error">
           <b>{brokenJobs.length} video đã upload nhưng YouTube báo lỗi hoặc không còn trên kênh:</b>{' '}
@@ -839,7 +907,10 @@ export default function Uploads({ state, channels = [] }) {
                   {(j.short || j.related) && !['on-channel', 'maybe'].includes(j.status) && <RelatedRow j={j} reload={load} />}
                   {(j.result || (j.match && j.status === 'on-channel')) && j.pinnedComment && <CommentRow j={j} reload={load} />}
                   {(j.result || (j.match && j.status === 'on-channel')) && (j.captions.length > 0 || j.localizations) && (
-                    <ExtrasRow j={j} reload={load} setErr={setErr} />
+                    <>
+                      <ExtrasRow j={j} reload={load} setErr={setErr} />
+                      <CaptionsTopRow j={j} reload={load} setErr={setErr} />
+                    </>
                   )}
                   {j.result && (
                     <div className="small">

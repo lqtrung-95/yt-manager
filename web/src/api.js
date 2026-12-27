@@ -30,6 +30,7 @@ export const api = {
   uploadLog: () => request('GET', '/api/uploads/log'),
   markDone: (id, videoId) => request('POST', `/api/uploads/${id}/mark-done`, { videoId }),
   postComment: (id) => request('POST', `/api/uploads/${id}/comment`, {}),
+  captionsTop: (id) => request('POST', `/api/uploads/${id}/captions-top`, {}),
   relatedOptions: (id) => request('GET', `/api/uploads/${id}/related`),
   setRelated: (id, body) => request('POST', `/api/uploads/${id}/related`, body),
   syncRelated: (id) => request('POST', `/api/uploads/${id}/related-sync`, {}),
