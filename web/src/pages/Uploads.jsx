@@ -232,13 +232,14 @@ function RelatedRow({ j, reload }) {
 function CaptionsTopRow({ j, reload, setErr }) {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState(null);
+  const [exp, setExp] = useState(null);
   if (!j.captionsTop || !j.result || !j.result.videoId || !j.captions.length) return null;
-  if (j.result.captionsTopAt && !report) return <div className="small match ok">✓ Phụ đề CC đã ở phía trên video</div>;
-  async function run() {
+  if (j.result.captionsTopAt && !report) return <div className="small match ok">✓ Phụ đề CC đã ở phía trên video{j.result.captionsTopManual ? ' (up tay)' : ''}</div>;
+  async function act(fn, after) {
     setBusy(true);
     try {
-      setReport(await api.captionsTop(j.id));
-      reload();
+      const r = await fn();
+      if (after) after(r);
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -248,10 +249,23 @@ function CaptionsTopRow({ j, reload, setErr }) {
   return (
     <div className="small match maybe">
       <span>Phụ đề CC đang nằm dưới, che phụ đề cứng.</span>
-      <button className="btn small" disabled={busy} onClick={run}>
-        {busy ? (j.pushing ? `${j.pushing.phase} (${j.pushing.done}/${j.pushing.total})` : 'Đang đưa lên…') : `Đưa ${j.captions.length} phụ đề lên trên`}
+      <button className="btn small" disabled={busy} title="Tạo file .vtt có vị trí phía trên trong thư mục cc-tren của tập - không tốn quota" onClick={() => act(() => api.captionsTopExport(j.id), (r) => { setExp(r); api.openFolder(j.id).catch(() => {}); })}>
+        Tạo file .vtt để up tay (0 quota)
       </button>
-      <span className="muted">~{j.captionsTopCost.toLocaleString('vi-VN')} unit quota</span>
+      <button className="btn ghost small" disabled={busy} onClick={() => act(() => api.captionsTop(j.id), (r) => { setReport(r); reload(); })}>
+        {busy && j.pushing ? `${j.pushing.phase} (${j.pushing.done}/${j.pushing.total})` : `Để tool tự làm (~${j.captionsTopCost.toLocaleString('vi-VN')} unit)`}
+      </button>
+      {exp && (
+        <div style={{ flexBasis: '100%', marginTop: 6 }}>
+          Đã tạo {exp.files.length} file trong <code>{exp.dir}</code> (đã mở thư mục). Trong Studio: <b>Phụ đề</b> → mỗi ngôn ngữ bấm <b>Chỉnh sửa</b> → <b>⋮</b> → <b>Tải tệp lên</b> → <b>Có định thời gian</b> → chọn file cùng tên → <b>Xuất bản</b>.{' '}
+          <a href={`https://studio.youtube.com/video/${j.result.videoId}/translations`} target="_blank" rel="noreferrer">
+            Mở phụ đề trong Studio ↗
+          </a>{' '}
+          <button className="btn small" disabled={busy} onClick={() => act(() => api.captionsTopManual(j.id), () => reload())}>
+            Đã up tay xong
+          </button>
+        </div>
+      )}
       {report && (
         <span className={report.failed.length ? 'err' : 'warn-text'}>
           Đã thay: {report.updated.join(', ') || '–'}
@@ -567,6 +581,18 @@ export default function Uploads({ state, channels = [] }) {
   }, 0);
   const needTop = jobs.filter((j) => j.captionsTopDue && !j.hiddenReason);
   const topUnits = needTop.reduce((n, j) => n + j.captionsTopCost, 0);
+  async function exportAllTop() {
+    setErr('');
+    let n = 0;
+    for (const j of needTop) {
+      try {
+        n += (await api.captionsTopExport(j.id)).files.length;
+      } catch (e) {
+        setErr(`${j.folderName}: ${e.message}`);
+      }
+    }
+    setTopBusy(`Đã tạo ${n} file .vtt trong thư mục cc-tren của ${needTop.length} tập - mở từng video bên dưới để up tay`);
+  }
   async function allCaptionsTop() {
     setErr('');
     const fails = [];
@@ -749,8 +775,12 @@ export default function Uploads({ state, channels = [] }) {
           <b>{needTop.length} video đã đăng có phụ đề CC nằm dưới, che phụ đề cứng:</b>{' '}
           {[...new Set(needTop.map((j) => j.channelTitle || j.folderName.split(' / ')[0]))].join(', ')}.{' '}
           <button className="btn small" disabled={!!topBusy} onClick={allCaptionsTop}>
-            {topBusy || 'Đưa phụ đề lên trên cho tất cả'}
+            {topBusy && topBusy.startsWith('Đang') ? topBusy : 'Để tool tự làm tất cả'}
           </button>{' '}
+          <button className="btn ghost small" disabled={!!topBusy && topBusy.startsWith('Đang')} onClick={exportAllTop}>
+            Tạo file .vtt cho tất cả để up tay (0 quota)
+          </button>{' '}
+          {topBusy && !topBusy.startsWith('Đang') && <span className="small">{topBusy}</span>}
           <span className="muted small">
             ~{topUnits.toLocaleString('vi-VN')} unit quota (hôm nay đã dùng ~{q.units}/{q.unitsLimit}) - khoảng {Math.max(1, Math.floor(9000 / Math.max(1, topUnits / needTop.length)))} video/ngày. Hết quota thì tool dừng, mai bấm tiếp.
           </span>

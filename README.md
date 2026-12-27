@@ -101,6 +101,7 @@ Kênh có phụ đề cứng ở dưới (Hán tự / kanji + pinyin) thì phụ
 
 - Khi upload, tool tự đổi file `.srt` sang WebVTT có `line:0` (YouTube giữ vị trí này; `.srt` thì không có vị trí). File `.srt` gốc giữ nguyên.
 - Video **đã đăng**: tab Upload có dòng *"Đưa N phụ đề lên trên"* ở từng video và nút **Đưa phụ đề lên trên cho tất cả**. Tool thay nội dung các track phụ đề đang có (không tạo track trùng) và thêm thứ tiếng còn thiếu. Mỗi thứ tiếng ~450 unit → 10 thứ tiếng ~4.550 unit/video, khoảng 2 video/ngày; hết quota tool dừng, mai bấm tiếp.
+- **Làm tay, 0 quota:** bấm *Tạo file .vtt để up tay* (từng video) hoặc *Tạo file .vtt cho tất cả* → tool ghi file vào `<thư mục tập>/cc-tren/`. Trong Studio: Phụ đề → mỗi ngôn ngữ *Chỉnh sửa* → ⋮ → *Tải tệp lên* → *Có định thời gian* → chọn file cùng tên → Xuất bản. Xong bấm *Đã up tay xong* để tool thôi nhắc.
 - Màn xem trước trong YouTube Studio vẫn hiện phụ đề ở dưới - xem trên trang video thật mới thấy ở trên. Người xem vẫn tự kéo phụ đề đi chỗ khác được.
 
 ## Short → video dài (liên kết)

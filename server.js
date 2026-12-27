@@ -332,6 +332,22 @@ async function route(req, res) {
       return send(res, 400, { error: e.message });
     }
   }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/captions-top-export$/);
+  if (mm && m === 'POST') {
+    try {
+      return send(res, 200, uploader.exportTopVtt(mm[1]));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/captions-top-manual$/);
+  if (mm && m === 'POST') {
+    try {
+      return send(res, 200, uploader.markCaptionsTopManual(mm[1]));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
   mm = p.match(/^\/api\/uploads\/(\w+)\/captions-top$/);
   if (mm && m === 'POST') {
     try {
