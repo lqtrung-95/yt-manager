@@ -2,12 +2,26 @@
 
 Tool chạy trên máy của bạn để xem số liệu tất cả kênh YouTube ở một chỗ và upload video bằng YouTube API thay cho upload tay.
 
-- Không cần cài thêm thư viện: máy chủ chỉ dùng Node.js 18 có sẵn ở `C:\Program Files\nodejs`. Giao diện đã được build sẵn trong `web\dist`.
+- Không cần cài thêm thư viện: máy chủ chỉ dùng Node.js 18 trở lên. Giao diện đã được build sẵn trong `web/dist`.
+- Chạy được cả **Windows** và **Mac** với cùng một thư mục (xem mục *Dùng trên cả Windows và Mac*).
 - Chỉ chạy trên máy này (`http://127.0.0.1:5177`). Token của các kênh lưu ở `data\tokens\`, **không chia sẻ thư mục `data` và file `client_secret*.json` cho ai**.
 
 ## Chạy
 
-Nhấp đúp **`START.bat`**. Trình duyệt sẽ mở `http://127.0.0.1:5177`. Giữ cửa sổ đen mở trong lúc dùng (đóng = tắt tool).
+- **Windows:** nhấp đúp **`START.bat`**.
+- **Mac:** nhấp đúp **`START.command`** (lần đầu macOS có thể hỏi: chuột phải → Mở).
+
+Trình duyệt sẽ mở `http://127.0.0.1:5177` (cổng bận thì tool tự dùng 5178, 5179…). Giữ cửa sổ dòng lệnh mở trong lúc dùng (đóng = tắt tool).
+
+## Dùng trên cả Windows và Mac
+
+- **Một thư mục cho cả hai máy.** Tool tự lấy thư mục chứa nó làm gốc (`…/Youtube/yt-manager` → gốc `…/Youtube`), nên ổ `D:\`, `E:\` hay `/Volumes/…` đều chạy. Cách gọn nhất: để cả thư mục `Youtube` trên **ổ SSD rời định dạng exFAT**, cắm vào máy nào dùng máy đó (nhớ *Eject* trước khi rút). Không nên để cả thư mục trong Google Drive / Dropbox: video nặng và dễ xung đột file.
+- **Trạng thái từng tập** (đã chọn video dài, khớp đã từ chối, phiên upload dở…) lưu theo đường dẫn tương đối nên hai máy thấy như nhau. Dữ liệu của bản cũ (mã theo `D:\Youtube\…`) được tự chuyển sang khi chạy lần đầu.
+- **Đường dẫn trong Cài đặt** ghi ở máy này mà máy kia không có thì tool tự đổi theo thư mục gốc của máy kia.
+- **ffmpeg** (đổi thumbnail > 2MB, soát video): Windows dùng bản trong `squirrel-explains`; Mac cài `brew install ffmpeg` (hoặc chép ffmpeg + ffprobe vào `Youtube/_tools/mac`).
+- **Không chạy hai nơi cùng lúc.** Tool ghi khoá `Youtube/.yt-manager-lock.json` mỗi phút. Bản thứ hai mở lên (máy khác, cửa sổ khác, hoặc bản `yt-manager` cũ đang mở ở cổng 5177) sẽ vào **chế độ chỉ xem**: tắt tự upload và tự đăng bình luận để không đăng trùng; tắt bên kia thì 1–3 phút sau bản này tự bật lại.
+- **Lần đầu chạy một bản mới đặt cạnh bản cũ** (vd `yt-manager-2` cạnh `yt-manager`): nếu chưa có `data/`, tool tự chép kênh đã kết nối, studio, trạng thái tập, cài đặt và `client_secret*.json` từ bản cũ sang. Bản cũ chỉ bị đọc, không bị sửa.
+- Soát video trên Mac: bấm đúp `qc/SOAT-VIDEO.command` rồi kéo thả video vào cửa sổ, Enter.
 
 ## Kết nối kênh (làm 1 lần cho mỗi kênh)
 

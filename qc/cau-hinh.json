@@ -1,7 +1,8 @@
 {
   "ffmpeg_dirs": [
-    "D:\\Youtube\\squirrel-explains\\projects\\_chung\\ffmpeg",
-    "D:\\Youtube\\squirrel-explains\\ffmpeg-9.0.2-essentials_build\\bin"
+    "squirrel-explains/projects/_chung/ffmpeg",
+    "squirrel-explains/ffmpeg-9.0.2-essentials_build/bin",
+    "_tools/mac"
   ],
   "mac_dinh": {
     "phut_toi_thieu": 0, "lufs": -14, "lufs_lech_canh_bao": 2, "lufs_lech_loi": 5,

@@ -45,7 +45,7 @@ export default function App() {
       setChannels(c);
       setErr('');
     } catch (e) {
-      setErr('Không kết nối được máy chủ YouTube Manager. Hãy chạy START.bat rồi tải lại trang.');
+      setErr('Không kết nối được máy chủ YouTube Manager. Hãy chạy START.bat (Windows) hoặc START.command (Mac) rồi tải lại trang.');
     }
   }, []);
 
@@ -105,8 +105,23 @@ export default function App() {
           </div>
         )}
         {err && state && <div className="err small side-err">Mất kết nối máy chủ</div>}
+        {state && state.instance && (
+          <div className="side-machine small muted" title={state.instance.youtubeRoot}>
+            {state.instance.platform === 'darwin' ? 'Mac' : state.instance.platform === 'win32' ? 'Windows' : state.instance.platform} · {state.instance.host}
+          </div>
+        )}
       </aside>
-      <main>{page}</main>
+      <main>
+        {state && state.instance && state.instance.readOnly && (
+          <div className="page" style={{ paddingBottom: 0 }}>
+            <Banner kind="warn">
+              <b>Chế độ chỉ xem:</b> {state.instance.reason}. Bản này đã tắt tự upload và tự đăng bình luận để không đăng trùng. Tắt tool ở bên kia thì
+              sau khoảng 1–3 phút bản này tự bật lại.
+            </Banner>
+          </div>
+        )}
+        {page}
+      </main>
     </div>
   );
 }

@@ -6,7 +6,10 @@ const ARGV = process.argv.slice(2), opt = n => { const i = ARGV.indexOf(n); retu
 const JSON_OUT = opt('--json'), HTML_OUT = opt('--html');
 const EXE = process.platform === 'win32' ? '.exe' : '';
 function tool(n) {
-  for (const d of [__dirname, ...CFG.ffmpeg_dirs]) { const p = path.join(d, n + EXE); if (fs.existsSync(p)) return p; }
+  // thu muc tuong doi tinh tu thu muc Youtube (cha cua yt-manager) → dung chung Windows / Mac
+  const YT = path.resolve(__dirname, '..', '..');
+  const dirs = [__dirname, ...CFG.ffmpeg_dirs.map(d => path.isAbsolute(d) || /^[A-Za-z]:[\\/]/.test(d) ? d : path.join(YT, d)), '/opt/homebrew/bin', '/usr/local/bin'];
+  for (const d of dirs) { const p = path.join(d, n + EXE); if (fs.existsSync(p)) return p; }
   if (!spawnSync(n, ['-version']).error) return n;
   console.error(`Khong tim thay ${n}. Them thu muc chua ${n}${EXE} vao "ffmpeg_dirs" trong cau-hinh.json`); process.exit(2);
 }
@@ -113,11 +116,12 @@ async function run(f, thumb) {
   console.log(`  ${nl ? 'CAN SUA' : nx ? 'XEM LAI ROI DANG' : 'DANG DUOC'}: ${nl} loi, ${nx} canh bao\n  Bao cao: ${out}`);
   if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify({ verdict: nl ? 'loi' : nx ? 'xem' : 'dat', errors: nl, warnings: nx, duration: dur, lufs, items: F.map(x => ({ lv: x.lv, at: x.at, msg: x.msg })) }));
   else if (process.platform === 'win32') spawn('explorer.exe', [out], { detached: true, stdio: 'ignore' }).unref();
+  else if (process.platform === 'darwin') spawn('open', [out], { detached: true, stdio: 'ignore' }).unref();
   return nl;
 }
 (async () => {
   const A = ARGV.map(x => path.resolve(x)), V = A.filter(x => /\.(mp4|mov|mkv|webm)$/i.test(x)), I = A.filter(x => /\.(png|jpe?g|webp)$/i.test(x));
-  if (!V.length) { console.log('Keo tha file video (va thumbnail neu co) vao SOAT-VIDEO.bat'); process.exit(2); }
+  if (!V.length) { console.log('Keo tha file video (va thumbnail neu co) vao SOAT-VIDEO.bat (Windows) / SOAT-VIDEO.command (Mac)'); process.exit(2); }
   if (V.length > 1 && I.length) console.log('Nhieu video: bo qua thumbnail. Muon soat thumbnail thi keo tung video.');
   let bad = 0; for (const f of V) try { bad += await run(f, V.length === 1 ? I[0] : null); } catch (e) { bad++; console.error('  LOI: ' + e.message); }
   process.exitCode = bad ? 1 : 0;

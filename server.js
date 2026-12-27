@@ -1,9 +1,9 @@
 'use strict';
 // YouTube Manager - máy chủ chạy trên máy của bạn (chỉ nghe 127.0.0.1).
+const seedNotes = require('./lib/seed').seed(); // chạy trước khi đọc dữ liệu
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { exec, execFile } = require('child_process');
 
 const config = require('./lib/config');
 const google = require('./lib/google');
@@ -15,10 +15,13 @@ const advice = require('./lib/advice');
 const studios = require('./lib/studios');
 const postingSchedule = require('./lib/schedule');
 const { ROOT, ensureDir, dataPath } = require('./lib/store');
+const platform = require('./lib/platform');
+const lock = require('./lib/lock');
 
 process.removeAllListeners('warning'); // ẩn cảnh báo "fetch is experimental" của Node 18
 
 const cfg = config.load();
+let PORT = cfg.port; // cổng thật (tự lùi sang cổng kế nếu cổng mặc định đang bận)
 ensureDir(dataPath('tokens'));
 const WEB = path.join(ROOT, 'web', 'dist');
 
@@ -99,7 +102,7 @@ function channelSummary(ch) {
 // - Host phải là 127.0.0.1 / localhost
 // - Yêu cầu thay đổi dữ liệu (POST/DELETE) phải gửi từ chính giao diện tool (Origin đúng) và là JSON
 function allowed(req) {
-  const okHosts = [`127.0.0.1:${cfg.port}`, `localhost:${cfg.port}`];
+  const okHosts = [`127.0.0.1:${PORT}`, `localhost:${PORT}`];
   if (!okHosts.includes(String(req.headers.host || '').toLowerCase())) return 'Host không hợp lệ';
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     const origin = req.headers.origin;
@@ -114,7 +117,7 @@ function allowed(req) {
 }
 
 async function route(req, res) {
-  const url = new URL(req.url, `http://127.0.0.1:${cfg.port}`);
+  const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const p = url.pathname;
   const m = req.method;
   const bad = allowed(req);
@@ -149,10 +152,11 @@ async function route(req, res) {
     return send(res, 200, {
       config: config.get(),
       clientSecret: secret.ok ? { ok: true, file: secret.file, type: secret.type, projectId: secret.projectId } : secret,
-      redirectUri: `http://127.0.0.1:${cfg.port}/oauth/callback`,
+      redirectUri: `http://127.0.0.1:${PORT}/oauth/callback`,
       quota: quota.today(),
       channels: google.listChannels().length,
-      uploaderBusy: uploader.isBusy()
+      uploaderBusy: uploader.isBusy(),
+      instance: { ...lock.get(), port: PORT, platform: process.platform, host: lock.me.host, youtubeRoot: config.get().youtubeRoot }
     });
   }
   if (p === '/api/config' && m === 'POST') {
@@ -334,7 +338,7 @@ async function route(req, res) {
   mm = p.match(/^\/api\/uploads\/(\w+)\/open$/);
   if (mm && m === 'POST') {
     const j = uploader.findJob(mm[1]);
-    if (j && process.platform === 'win32') execFile('explorer.exe', [j.folder], () => {});
+    if (j) platform.openFolder(j.folder);
     return send(res, 200, { ok: !!j });
   }
 
@@ -403,6 +407,11 @@ function schedule() {
   clearInterval(refreshTimer);
   clearInterval(autoTimer);
   clearInterval(commentTimer);
+  if (lock.get().readOnly) {
+    // chế độ chỉ xem: không tự upload / tự đăng bình luận để khỏi đăng trùng với máy kia
+    if (c.refreshHours > 0) refreshTimer = setInterval(() => stats.refreshAll().catch(() => {}), c.refreshHours * 3600 * 1000);
+    return;
+  }
   if (c.autoCommentMinutes > 0) {
     commentTimer = setInterval(() => {
       uploader
@@ -440,25 +449,36 @@ const server = http.createServer((req, res) => {
   });
 });
 
+let tries = 0;
 server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') {
-    console.log(`Cổng ${cfg.port} đang được dùng - có thể YouTube Manager đã mở sẵn. Mở http://127.0.0.1:${cfg.port}`);
-    if (process.argv.includes('--open') && process.platform === 'win32') exec(`start "" http://127.0.0.1:${cfg.port}`);
-    setTimeout(() => process.exit(0), 3000);
+  if (e.code === 'EADDRINUSE' && tries < 8) {
+    // Cổng bận (thường là bản tool khác đang mở) → thử cổng kế tiếp
+    tries++;
+    PORT = cfg.port + tries;
+    server.listen(PORT, '127.0.0.1');
   } else {
-    console.error(e);
-    process.exit(1);
+    console.error(e.code === 'EADDRINUSE' ? `Các cổng ${cfg.port}-${PORT} đều bận.` : e);
+    setTimeout(() => process.exit(1), 3000);
   }
 });
 
-server.listen(cfg.port, '127.0.0.1', () => {
-  const url = `http://127.0.0.1:${cfg.port}`;
+server.on('listening', async () => {
+  const url = `http://127.0.0.1:${PORT}`;
   console.log('==============================================');
   console.log(' YouTube Manager dang chay tai ' + url);
+  console.log(` May: ${lock.me.host} (${process.platform === 'darwin' ? 'Mac' : process.platform === 'win32' ? 'Windows' : process.platform})`);
+  console.log(' Thu muc Youtube: ' + config.get().youtubeRoot);
   console.log(' Giu cua so nay mo trong luc dung tool.');
   console.log('==============================================');
+  for (const n of seedNotes) console.log(n);
+  if (PORT !== cfg.port) console.log(`(Cong ${cfg.port} dang ban nen dung cong ${PORT}.)`);
   const secret = config.findClientSecret();
   if (!secret.ok) console.log('CANH BAO: ' + secret.error);
+  const st = await lock.start(PORT, (s) => {
+    console.log(s.readOnly ? `CHE DO CHI XEM: ${s.reason}. Tat tu upload / tu dang binh luan.` : 'Het che do chi xem - bat lai cac viec tu dong.');
+    schedule();
+  });
+  if (st.readOnly) console.log(`CHE DO CHI XEM: ${st.reason}. Tat tu upload / tu dang binh luan.`);
   schedule();
   uploader.scan().catch(() => {});
   const stale = staleChannels();
@@ -470,6 +490,8 @@ server.listen(cfg.port, '127.0.0.1', () => {
     })();
   }
   // lần đầu kiểm tra bình luận ghim sau khi khởi động 1 phút
-  if (config.get().autoCommentMinutes > 0) setTimeout(() => uploader.commentTick().catch(() => {}), 60 * 1000);
-  if (process.argv.includes('--open') && process.platform === 'win32') exec(`start "" ${url}`);
+  if (config.get().autoCommentMinutes > 0) setTimeout(() => !lock.get().readOnly && uploader.commentTick().catch(() => {}), 60 * 1000);
+  if (process.argv.includes('--open')) platform.openUrl(url);
 });
+
+server.listen(PORT, '127.0.0.1');

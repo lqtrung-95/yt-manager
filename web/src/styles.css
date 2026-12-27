@@ -1822,3 +1822,14 @@ details summary {
     flex-wrap: wrap;
   }
 }
+
+.side-machine {
+  margin-top: auto;
+  padding: 10px 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-err + .side-machine {
+  margin-top: 0;
+}
