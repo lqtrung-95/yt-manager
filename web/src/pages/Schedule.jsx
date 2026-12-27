@@ -35,6 +35,75 @@ function cadenceText(d) {
   return `${String(d).replace('.', ',')} ngày`;
 }
 
+// Video lỗi mà bạn đã tự up lại trong Studio: gắn video mới vào tập (tool tự tìm theo tiêu đề), hoặc ẩn thông báo
+function BrokenFix({ t, remove, setErr }) {
+  const [busy, setBusy] = useState(false);
+  const [cands, setCands] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [url, setUrl] = useState('');
+  async function link(videoId) {
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await api.linkNew(t.jobId, videoId || null);
+      if (r.linked) remove();
+      else {
+        setCands(r.candidates || []);
+        setMsg(r.message || 'Không chắc video nào là bản up lại - chọn đúng video:');
+      }
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function dismiss() {
+    setBusy(true);
+    try {
+      await api.dismissBroken(t.jobId);
+      remove();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button className="btn small" disabled={busy} title="Bạn đã up lại video này bằng tay: tool tìm video mới trên kênh và gắn vào tập" onClick={() => link()}>
+        {busy ? 'Đang tìm…' : 'Đã up lại tay'}
+      </button>
+      <button className="btn ghost small" disabled={busy} title="Ẩn thông báo này (không đổi gì trên kênh)" onClick={dismiss}>
+        Ẩn
+      </button>
+      {cands && (
+        <div className="small" style={{ flexBasis: '100%', marginTop: 6 }}>
+          <div className="muted">{msg}</div>
+          {cands.map((v) => (
+            <div key={v.id} className="row" style={{ gap: 6, marginTop: 4 }}>
+              <button className="btn small" disabled={busy} onClick={() => link(v.id)}>
+                Chọn
+              </button>
+              <a href={`https://youtu.be/${v.id}`} target="_blank" rel="noreferrer" className="ellipsis" style={{ maxWidth: 420 }}>
+                {v.title}
+              </a>
+              <span className="muted">
+                {v.privacy} · giống {v.score}%
+              </span>
+            </div>
+          ))}
+          <div className="row" style={{ gap: 6, marginTop: 4 }}>
+            <input placeholder="hoặc dán link video mới" value={url} onChange={(e) => setUrl(e.target.value)} style={{ width: 260 }} />
+            <button className="btn small" disabled={busy || !url} onClick={() => link(url)}>
+              Gắn
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function Schedule() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
@@ -198,6 +267,7 @@ export default function Schedule() {
                       {sending[t.jobId] ? 'Đang đưa vào hàng upload…' : 'Upload lại'}
                     </button>
                   )}
+                  {t.kind === 'broken' && t.jobId && <BrokenFix t={t} setErr={setErr} remove={() => setData((d) => ({ ...d, tasks: d.tasks.filter((x) => x !== t) }))} />}
                   {!['unlinked', 'broken', 'related'].includes(t.kind) && (t.jobId || t.suggest) && !t.pinUrl && (
                     <a
                       className="btn small"
