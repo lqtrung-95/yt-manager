@@ -74,6 +74,14 @@ Cách dùng:
 - **API YouTube không có lệnh ghim**, nên sau khi đăng, tool hiện nút **Mở để ghim ↗**: trang video mở với bình luận được tô sáng, bạn bấm ⋮ → Ghim, rồi bấm **Đã ghim** trong tool. Nhắc 📌 trong Lịch đăng **mặc định tắt** (kênh nhỏ chưa có bình luận thì nhắc chỉ rối mắt): bật lại bằng ô “Nhắc ghim bình luận trong Lịch đăng” ở Cài đặt — khi bật, tool nhắc cho tới khi bạn bấm Đã ghim.
 - Cần quyền phụ đề/bình luận (`youtube.force-ssl`): kênh nào chưa có, vào Cài đặt bấm "Kết nối lại". Mỗi bình luận ~52 unit quota.
 
+## Phụ đề CC ở phía trên video
+
+Kênh có phụ đề cứng ở dưới (Hán tự / kanji + pinyin) thì phụ đề CC của YouTube sẽ che mất. Bật **CC lên trên** ở studio (tab Studio, mặc định bật cho Anna, Nam, Chinese Glow) hoặc ghi `"captionsTop": true` trong upload.json:
+
+- Khi upload, tool tự đổi file `.srt` sang WebVTT có `line:0` (YouTube giữ vị trí này; `.srt` thì không có vị trí). File `.srt` gốc giữ nguyên.
+- Video **đã đăng**: tab Upload có dòng *"Đưa N phụ đề lên trên"* ở từng video và nút **Đưa phụ đề lên trên cho tất cả**. Tool thay nội dung các track phụ đề đang có (không tạo track trùng) và thêm thứ tiếng còn thiếu. Mỗi thứ tiếng ~450 unit → 10 thứ tiếng ~4.550 unit/video, khoảng 2 video/ngày; hết quota tool dừng, mai bấm tiếp.
+- Màn xem trước trong YouTube Studio vẫn hiện phụ đề ở dưới - xem trên trang video thật mới thấy ở trên. Người xem vẫn tự kéo phụ đề đi chỗ khác được.
+
 ## Short → video dài (liên kết)
 
 YouTube **không cho API gắn "Video liên quan"** của Shorts, nên tool làm mọi thứ còn lại:
@@ -135,6 +143,7 @@ Trong thư mục của mỗi tập (thư mục có file video), tạo file `uplo
 | `publishAt` | hẹn giờ công khai, mặc định giờ Việt Nam; video để private đến giờ đó. Nếu giờ hẹn đã qua (hoặc còn dưới 15 phút), tập hiện **Trễ giờ hẹn** và nút **Upload ngay**: upload xong công khai luôn, bỏ giờ hẹn |
 | `playlist` / `playlistName` | ID playlist `PL…`, hoặc tên playlist đã có trên kênh |
 | `audioLanguage` | ngôn ngữ âm thanh nếu khác ngôn ngữ tiêu đề (vd `zh-Hans`) |
+| `captionsTop` | `true`: phụ đề CC hiện ở phía trên video (không che phụ đề cứng) |
 | `relatedVideo` | Short: ID hoặc link video dài để tự chèn link vào mô tả + bình luận và nhắc gắn "Video liên quan" |
 | `pinnedComment` | chỉ để nhắc: API không ghim được bình luận, bạn tự đăng và ghim |
 | `categoryId` | 1 Phim & hoạt hình, 22 Con người & blog, 24 Giải trí, 27 Giáo dục, 28 Khoa học & công nghệ |
