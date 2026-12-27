@@ -1,10 +1,7 @@
 'use strict';
 // YouTube Manager - máy chủ chạy trên máy của bạn (chỉ nghe 127.0.0.1).
-<<<<<<< HEAD
-const seedNotes = require('./lib/seed').seed(); // chạy trước khi đọc dữ liệu
-=======
 require('./lib/net').preferIPv4(); // tránh lỗi IPv6 nửa vời (UND_ERR_CONNECT_TIMEOUT)
->>>>>>> main
+const seedNotes = require('./lib/seed').seed(); // chạy trước khi đọc dữ liệu
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
