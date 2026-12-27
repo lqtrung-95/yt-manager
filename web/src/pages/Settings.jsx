@@ -3,6 +3,61 @@ import { api } from '../api';
 import { ago } from '../format';
 import { Avatar, Banner } from '../components/ui';
 
+function NetCheck() {
+  const [busy, setBusy] = useState(false);
+  const [r, setR] = useState(null);
+  const [err, setErr] = useState('');
+  async function run() {
+    setBusy(true);
+    setErr('');
+    try {
+      setR(await api.netcheck());
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const cell = (x) => (!x ? '–' : !x.dns ? `DNS lỗi (${x.error})` : x.ok ? `✓ ${x.ms} ms` : `✗ ${x.error}`);
+  return (
+    <div className="card">
+      <h2>Kết nối tới Google</h2>
+      <p className="muted small">Làm mới số liệu / upload báo "fetch failed" hoặc "UND_ERR_CONNECT_TIMEOUT"? Bấm kiểm tra để biết hỏng ở đâu (IPv4, IPv6, DNS, VPN).</p>
+      <button className="btn" disabled={busy} onClick={run}>
+        {busy ? 'Đang kiểm tra (tối đa ~30 giây)…' : 'Kiểm tra kết nối Google'}
+      </button>
+      {err && <Banner kind="error">{err}</Banner>}
+      {r && (
+        <div style={{ marginTop: 12 }}>
+          <Banner kind={r.fetch && r.fetch.ok ? 'ok' : 'error'}>{r.verdict}</Banner>
+          <table className="table small" style={{ marginTop: 8 }}>
+            <thead>
+              <tr>
+                <th>Máy chủ</th>
+                <th>IPv4</th>
+                <th>IPv6</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.hosts.map((h) => (
+                <tr key={h.host}>
+                  <td>{h.host}</td>
+                  <td>{cell(h.ipv4)}</td>
+                  <td>{cell(h.ipv6)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="muted small">
+            Gọi thử API: {r.fetch.ok ? `✓ HTTP ${r.fetch.status}, ${r.fetch.ms} ms` : `✗ ${r.fetch.error}`}
+            {r.proxy ? ` · đang qua proxy ${r.proxy}` : ''}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Settings({ state, channels, reload }) {
   const [folders, setFolders] = useState(state.config.watchFolders.join('\n'));
   const [refreshHours, setRefreshHours] = useState(state.config.refreshHours);
@@ -114,6 +169,8 @@ export default function Settings({ state, channels, reload }) {
           Lưu cài đặt
         </button>
       </div>
+
+      <NetCheck />
 
       <div className="card">
         <h2>Quota hôm nay (theo giờ Mỹ, reset khoảng 14–15h giờ VN)</h2>

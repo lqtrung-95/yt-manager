@@ -21,6 +21,7 @@ export const api = {
   saveConfig: (patch) => request('POST', '/api/config', patch),
   uploads: () => request('GET', '/api/uploads'),
   scan: () => request('POST', '/api/uploads/scan'),
+  netcheck: () => request('GET', '/api/netcheck'),
   linkNew: (id, videoId = null) => request('POST', `/api/uploads/${id}/link-new`, { videoId }),
   dismissBroken: (id) => request('POST', `/api/uploads/${id}/dismiss-broken`, {}),
   reupload: (id, start = true) => request('POST', `/api/uploads/${id}/reupload`, { start }),
