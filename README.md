@@ -88,6 +88,13 @@ Cách dùng:
 - **API YouTube không có lệnh ghim**, nên sau khi đăng, tool hiện nút **Mở để ghim ↗**: trang video mở với bình luận được tô sáng, bạn bấm ⋮ → Ghim, rồi bấm **Đã ghim** trong tool. Nhắc 📌 trong Lịch đăng **mặc định tắt** (kênh nhỏ chưa có bình luận thì nhắc chỉ rối mắt): bật lại bằng ô “Nhắc ghim bình luận trong Lịch đăng” ở Cài đặt — khi bật, tool nhắc cho tới khi bạn bấm Đã ghim.
 - Cần quyền phụ đề/bình luận (`youtube.force-ssl`): kênh nào chưa có, vào Cài đặt bấm "Kết nối lại". Mỗi bình luận ~52 unit quota.
 
+## Video lỗi đã tự up lại
+
+Thông báo 🔴 *"Video không còn trên kênh / YouTube xử lý thất bại"* ở Lịch đăng có thêm:
+
+- **Đã up lại tay**: bạn đã up lại trong Studio → tool tìm video mới trên kênh theo tiêu đề và gắn vào tập (file kết quả cũ đổi tên thành `upload.result.<ngày>.json`). Không chắc video nào thì tool hiện danh sách để chọn, hoặc dán link.
+- **Ẩn**: tắt thông báo cho video lỗi đó mà không đổi gì.
+
 ## Phụ đề CC ở phía trên video
 
 Kênh có phụ đề cứng ở dưới (Hán tự / kanji + pinyin) thì phụ đề CC của YouTube sẽ che mất. Bật **CC lên trên** ở studio (tab Studio, mặc định bật cho Anna, Nam, Chinese Glow) hoặc ghi `"captionsTop": true` trong upload.json:

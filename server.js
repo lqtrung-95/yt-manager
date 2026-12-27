@@ -253,6 +253,23 @@ async function route(req, res) {
       return send(res, 400, { error: e.message });
     }
   }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/link-new$/);
+  if (mm && m === 'POST') {
+    try {
+      const body = await readBody(req);
+      return send(res, 200, await uploader.linkNewVideo(mm[1], { videoId: body.videoId || null }));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  mm = p.match(/^\/api\/uploads\/(\w+)\/dismiss-broken$/);
+  if (mm && m === 'POST') {
+    try {
+      return send(res, 200, uploader.dismissBroken(mm[1]));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
   mm = p.match(/^\/api\/uploads\/(\w+)\/reupload$/);
   if (mm && m === 'POST') {
     try {
