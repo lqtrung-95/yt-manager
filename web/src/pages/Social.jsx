@@ -43,6 +43,7 @@ function PfDot({ pf, on = true }) {
 function Setup({ cfg, channels, reload }) {
   const [appId, setAppId] = useState(cfg.meta.appId);
   const [appSecret, setAppSecret] = useState('');
+  const [configId, setConfigId] = useState(cfg.meta.configId || '');
   const [ttKey, setTtKey] = useState('');
   const [ttSecret, setTtSecret] = useState('');
   const [msg, setMsg] = useState('');
@@ -53,7 +54,7 @@ function Setup({ cfg, channels, reload }) {
     setErr('');
     setMsg('');
     try {
-      await api.socialConfig({ meta: { appId, appSecret }, tiktok: { clientKey: ttKey, clientSecret: ttSecret } });
+      await api.socialConfig({ meta: { appId, appSecret, configId }, tiktok: { clientKey: ttKey, clientSecret: ttSecret } });
       setAppSecret('');
       setTtKey('');
       setTtSecret('');
@@ -176,6 +177,11 @@ function Setup({ cfg, channels, reload }) {
                 Meta App Secret {cfg.meta.hasSecret && <span className="muted small">(đã lưu - để trống nếu giữ nguyên)</span>}
                 <input type="password" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} />
               </label>
+              <label>
+                Meta Configuration ID <span className="muted small">(không bắt buộc - chỉ điền nếu Kết nối báo lỗi quyền)</span>
+                <input value={configId} onChange={(e) => setConfigId(e.target.value)} placeholder="Facebook Login for Business → Configurations" />
+              </label>
+              <span />
               <label>
                 TikTok Client key {cfg.tiktok.hasKey && <span className="muted small">(đã lưu {cfg.tiktok.clientKey})</span>}
                 <input value={ttKey} onChange={(e) => setTtKey(e.target.value)} />
