@@ -88,6 +88,10 @@ Cách dùng:
 - **API YouTube không có lệnh ghim**, nên sau khi đăng, tool hiện nút **Mở để ghim ↗**: trang video mở với bình luận được tô sáng, bạn bấm ⋮ → Ghim, rồi bấm **Đã ghim** trong tool. Nhắc 📌 trong Lịch đăng **mặc định tắt** (kênh nhỏ chưa có bình luận thì nhắc chỉ rối mắt): bật lại bằng ô “Nhắc ghim bình luận trong Lịch đăng” ở Cài đặt — khi bật, tool nhắc cho tới khi bạn bấm Đã ghim.
 - Cần quyền phụ đề/bình luận (`youtube.force-ssl`): kênh nào chưa có, vào Cài đặt bấm "Kết nối lại". Mỗi bình luận ~52 unit quota.
 
+## Thay thumbnail cho video đã đăng
+
+Sửa / làm lại thumbnail trên máy (giữ đúng tên file trong upload.json) → tab Upload tự nhận ra video nào có thumbnail **khác bản đang dùng trên YouTube** (file sửa sau khi up, hoặc lần đặt trước bị lỗi). Thanh xanh trên đầu có nút thay theo từng kênh (vd *Learn Japanese with Nam (6)*), từng video có nút *Thay thumbnail*. Mỗi video 50 unit. Kênh chưa xác minh số điện thoại thì YouTube từ chối - xác minh tại youtube.com/verify rồi bấm lại.
+
 ## Video lỗi đã tự up lại
 
 Thông báo 🔴 *"Video không còn trên kênh / YouTube xử lý thất bại"* ở Lịch đăng có thêm:

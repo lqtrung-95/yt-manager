@@ -229,6 +229,33 @@ function RelatedRow({ j, reload }) {
   );
 }
 
+function ThumbRow({ j, reload, setErr }) {
+  const [busy, setBusy] = useState(false);
+  if (!j.thumbDue) return null;
+  return (
+    <div className="small match maybe">
+      <span>Thumbnail trên máy khác bản đang dùng trên YouTube.</span>
+      <button
+        className="btn small"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await api.replaceThumbnail(j.id);
+            reload();
+          } catch (e) {
+            setErr(`${j.folderName}: ${e.message}`);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? 'Đang thay…' : 'Thay thumbnail (50 unit)'}
+      </button>
+    </div>
+  );
+}
+
 function CaptionsTopRow({ j, reload, setErr }) {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState(null);
@@ -388,6 +415,7 @@ export default function Uploads({ state, channels = [] }) {
   const [showHidden, setShowHidden] = useState(false);
   const [extrasBusy, setExtrasBusy] = useState('');
   const [topBusy, setTopBusy] = useState('');
+  const [thumbBusy, setThumbBusy] = useState('');
   const [focusJob, setFocusJob] = useState(null);
 
   // Link từ trang Lịch đăng: #/uploads?channel=UC...&job=abc → lọc đúng kênh, mở và cuộn tới tập đó
@@ -581,6 +609,27 @@ export default function Uploads({ state, channels = [] }) {
   }, 0);
   const needTop = jobs.filter((j) => j.captionsTopDue && !j.hiddenReason);
   const topUnits = needTop.reduce((n, j) => n + j.captionsTopCost, 0);
+  const needThumb = jobs.filter((j) => j.thumbDue && !j.hiddenReason);
+  const thumbByChannel = [...new Set(needThumb.map((j) => j.channelId))].map((cid) => {
+    const list = needThumb.filter((j) => j.channelId === cid);
+    return { cid, title: list[0].channelTitle || list[0].folderName.split(' / ')[0], list };
+  });
+  async function replaceThumbs(list) {
+    setErr('');
+    const fails = [];
+    for (const [i, j] of list.entries()) {
+      setThumbBusy(`Đang thay ${i + 1}/${list.length}…`);
+      try {
+        await api.replaceThumbnail(j.id);
+      } catch (e) {
+        fails.push(`${j.folderName}: ${e.message}`);
+        if (/quota|xác minh/i.test(e.message)) break;
+      }
+    }
+    setThumbBusy('');
+    if (fails.length) setErr(fails.join(' · '));
+    load();
+  }
   async function exportAllTop() {
     setErr('');
     let n = 0;
@@ -770,6 +819,18 @@ export default function Uploads({ state, channels = [] }) {
         </Banner>
       )}
 
+      {needThumb.length > 0 && (
+        <Banner kind="info">
+          <b>{needThumb.length} video đã đăng có thumbnail trên máy mới hơn bản trên YouTube.</b> Thay theo kênh (mỗi video 50 unit):{' '}
+          {thumbByChannel.map((g) => (
+            <button key={g.cid} className="btn small" style={{ marginRight: 6 }} disabled={!!thumbBusy} onClick={() => replaceThumbs(g.list)}>
+              {g.title} ({g.list.length})
+            </button>
+          ))}
+          {thumbBusy && <span className="small">{thumbBusy}</span>}
+        </Banner>
+      )}
+
       {needTop.length > 0 && (
         <Banner kind="info">
           <b>{needTop.length} video đã đăng có phụ đề CC nằm dưới, che phụ đề cứng:</b>{' '}
@@ -939,6 +1000,7 @@ export default function Uploads({ state, channels = [] }) {
                   {(j.result || (j.match && j.status === 'on-channel')) && (j.captions.length > 0 || j.localizations) && (
                     <>
                       <ExtrasRow j={j} reload={load} setErr={setErr} />
+                      <ThumbRow j={j} reload={load} setErr={setErr} />
                       <CaptionsTopRow j={j} reload={load} setErr={setErr} />
                     </>
                   )}
