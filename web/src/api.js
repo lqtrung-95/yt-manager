@@ -35,6 +35,7 @@ export const api = {
   postComment: (id) => request('POST', `/api/uploads/${id}/comment`, {}),
   captionsTopExport: (id) => request('POST', `/api/uploads/${id}/captions-top-export`, {}),
   captionsTopManual: (id) => request('POST', `/api/uploads/${id}/captions-top-manual`, {}),
+  replaceThumbnail: (id) => request('POST', `/api/uploads/${id}/thumbnail-set`, {}),
   captionsTop: (id) => request('POST', `/api/uploads/${id}/captions-top`, {}),
   relatedOptions: (id) => request('GET', `/api/uploads/${id}/related`),
   setRelated: (id, body) => request('POST', `/api/uploads/${id}/related`, body),
