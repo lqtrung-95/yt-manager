@@ -7,6 +7,7 @@ import Settings from './pages/Settings';
 import Studios from './pages/Studios';
 import Schedule from './pages/Schedule';
 import Focus from './pages/Focus';
+import Social from './pages/Social';
 import { Banner } from './components/ui';
 
 function useHash() {
@@ -66,6 +67,7 @@ export default function App() {
   else if (route === '/focus') page = <Focus />;
   else if (route === '/uploads') page = <Uploads state={state} channels={channels} />;
   else if (route === '/schedule') page = <Schedule />;
+  else if (route === '/social') page = <Social channels={channels} />;
   else if (route === '/studios') page = <Studios channels={channels} />;
   else if (route === '/settings') page = <Settings state={state} channels={channels} reload={reload} />;
   else page = <Overview channels={channels} reload={reload} go={go} />;
@@ -76,6 +78,7 @@ export default function App() {
     ['#/schedule', 'Lịch đăng', route === '/schedule', todoCount],
     ['#/studios', 'Studio → upload', route === '/studios'],
     ['#/uploads', 'Upload', route === '/uploads'],
+    ['#/social', 'Đa nền tảng', route === '/social'],
     ['#/settings', 'Cài đặt', route === '/settings']
   ];
 
