@@ -198,3 +198,31 @@ yt-manager/
 ```
 
 Google Cloud project: `crown-clothing-60347` (YouTube Data API v3 + YouTube Analytics API, OAuth client Desktop “YouTube Manager Desktop”).
+
+## Đa nền tảng: Facebook, Instagram, TikTok (tab “Đa nền tảng”)
+
+Đăng chính các video trong tab Upload lên Facebook Page (Reels hoặc video thường), Instagram (Reels) và TikTok. Có thể đăng từng video (sửa chữ riêng cho từng nơi) hoặc tick nhiều video rồi bấm **Đăng lên mọi nền tảng** (cùng giờ YouTube).
+
+**Chuẩn bị (1 lần):**
+1. Tạo Facebook Page cho kênh; tạo Instagram, chuyển sang tài khoản Professional (Creator/Business) và liên kết với Page (Instagram → Settings → Accounts Center).
+2. **Meta:** vào developers.facebook.com → *Create app* (loại Business) → thêm *Facebook Login for Business*. Ở *Valid OAuth Redirect URIs* dán địa chỉ tool hiện trong *Cài đặt khoá API* (`http://localhost:5177/social/meta/callback`). Chép App ID + App Secret vào tool. App để chế độ Development là đủ cho tài khoản của chính bạn (bạn là admin app).
+3. **TikTok:** vào developers.tiktok.com → tạo app → thêm *Login Kit* (Redirect URI `http://localhost:5177/social/tiktok/callback`) và *Content Posting API* (bật *Direct Post* nếu muốn đăng thẳng). Chép Client key + secret vào tool.
+4. Bấm **Kết nối Facebook / Instagram** và **Kết nối TikTok**, rồi ở bảng *Kênh YouTube → tài khoản đăng kèm* chọn Page / Instagram / TikTok cho từng kênh.
+
+**TikTok khi app chưa được duyệt (audit):** chọn *Vào hộp thư* - video vào hộp thư TikTok trên điện thoại, bạn mở app bấm Đăng (dán caption đã bấm *Chép*). *Đăng thẳng* khi chưa duyệt luôn bị TikTok để riêng tư và không tự công khai sau khi duyệt. Duyệt xong tick *App đã qua kiểm duyệt*.
+
+**Hẹn giờ:** Facebook hẹn thẳng trên Facebook (tắt máy vẫn đăng). Instagram / TikTok không có hẹn giờ qua API nên tool đăng khi tới giờ - **tool phải đang mở** (bài quá giờ sẽ đăng ngay khi mở lại tool).
+
+**Chữ và file riêng cho mạng xã hội:** tool tự soạn từ tiêu đề + mô tả YouTube (bỏ dòng chương, link, "Subscribe", gom hashtag). Muốn tự viết hoặc dùng bản video không có lời kêu gọi đăng ký kênh YouTube, thêm vào upload.json:
+
+```json
+"social": {
+  "video": "short-khong-cta.mp4",
+  "caption": "chữ chung cho mọi nơi",
+  "tiktok": { "caption": "..." },
+  "instagram": { "caption": "..." },
+  "facebook": { "caption": "...", "title": "...", "kind": "reel" }
+}
+```
+
+Giới hạn qua API: Instagram 50 bài / 24 giờ, Facebook Reels 30 bài / 24 giờ. Token lưu ở `data/social.json` - không chia sẻ thư mục `data`.

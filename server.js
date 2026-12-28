@@ -16,6 +16,8 @@ const advice = require('./lib/advice');
 const studios = require('./lib/studios');
 const postingSchedule = require('./lib/schedule');
 const { ROOT, ensureDir, dataPath } = require('./lib/store');
+const social = require('./lib/social');
+social.attach(uploader);
 
 process.removeAllListeners('warning'); // ẩn cảnh báo "fetch is experimental" của Node 18
 
@@ -71,6 +73,10 @@ function htmlPage(title, message, ok) {
 ${ok ? '<script>setTimeout(()=>location.href="/#/settings",2500)</script>' : ''}</body>`;
 }
 
+function socialPage(title, message, ok) {
+  return htmlPage(title, message, ok).replace(/\/#\/settings/g, '/#/social').replace('Quay lại YouTube Manager', 'Quay lại tab Đa nền tảng');
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
@@ -120,6 +126,29 @@ async function route(req, res) {
   const m = req.method;
   const bad = allowed(req);
   if (bad) return send(res, 403, { error: `Từ chối: ${bad}` });
+
+  // ---------- Đa nền tảng: đăng nhập Meta / TikTok ----------
+  if (p === '/social/meta/start' || p === '/social/tiktok/start') {
+    try {
+      const target = p.includes('meta') ? social.metaAuthUrl(PORT) : social.tiktokAuthUrl(PORT);
+      return send(res, 302, '', { Location: target });
+    } catch (e) {
+      return send(res, 400, socialPage('Chưa kết nối được', escapeHtml(e.message), false), { 'Content-Type': 'text/html; charset=utf-8' });
+    }
+  }
+  if (p === '/social/meta/callback' || p === '/social/tiktok/callback') {
+    try {
+      const params = Object.fromEntries(url.searchParams);
+      if (p.includes('meta')) {
+        const r = await social.metaCallback(params, PORT);
+        return send(res, 200, socialPage('Đã kết nối Facebook / Instagram', `Tài khoản ${escapeHtml(r.name)}: ${r.pages} Page, ${r.ig} tài khoản Instagram Business. Giờ gắn Page / Instagram cho từng kênh ở tab Đa nền tảng.`, true), { 'Content-Type': 'text/html; charset=utf-8' });
+      }
+      const r = await social.tiktokCallback(params, PORT);
+      return send(res, 200, socialPage('Đã kết nối TikTok', `Tài khoản ${escapeHtml(r.name)}. Giờ gắn tài khoản này cho kênh ở tab Đa nền tảng.`, true), { 'Content-Type': 'text/html; charset=utf-8' });
+    } catch (e) {
+      return send(res, 400, socialPage('Kết nối thất bại', escapeHtml(e.message), false), { 'Content-Type': 'text/html; charset=utf-8' });
+    }
+  }
 
   // ---------- OAuth ----------
   if (p === '/auth/start') {
@@ -437,6 +466,51 @@ async function route(req, res) {
     return fs.createReadStream(abs).pipe(res);
   }
 
+  // ---------- Đa nền tảng ----------
+  if (p === '/api/social' && m === 'GET') {
+    if (!uploader.getLastScan()) await uploader.scan();
+    return send(res, 200, { config: social.publicView(PORT), items: social.candidates(), posts: social.listPosts(), log: social.readLog().slice(0, 50) });
+  }
+  if (p === '/api/social/config' && m === 'POST') {
+    social.updateConfig(await readBody(req));
+    return send(res, 200, social.publicView(PORT));
+  }
+  if (p === '/api/social/link' && m === 'POST') {
+    const body = await readBody(req);
+    try {
+      return send(res, 200, social.setLink(body.channelId, body));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  if (p === '/api/social/disconnect' && m === 'POST') {
+    social.disconnect((await readBody(req)).platform);
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/social/post' && m === 'POST') {
+    const body = await readBody(req);
+    try {
+      const jobs = body.jobIds || [body.jobId];
+      const out = { made: 0, skipped: [] };
+      for (const jobId of jobs) {
+        const r = social.createPosts({ ...body, jobId, captions: jobs.length > 1 ? undefined : body.captions });
+        out.made += r.made;
+        out.skipped.push(...r.skipped);
+      }
+      return send(res, 200, out);
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  mm = p.match(/^\/api\/social\/posts\/(\w+)\/(cancel|retry)$/);
+  if (mm && m === 'POST') {
+    try {
+      return send(res, 200, mm[2] === 'cancel' ? social.cancelPost(mm[1]) : social.retryPost(mm[1]));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+
   if (p.startsWith('/api/')) return send(res, 404, { error: 'Không có API này' });
 
   // ---------- Giao diện ----------
@@ -451,11 +525,13 @@ async function route(req, res) {
 let refreshTimer = null;
 let autoTimer = null;
 let commentTimer = null;
+let socialTimer = null;
 function schedule() {
   const c = config.get();
   clearInterval(refreshTimer);
   clearInterval(autoTimer);
   clearInterval(commentTimer);
+  clearInterval(socialTimer);
   if (c.autoCommentMinutes > 0) {
     commentTimer = setInterval(() => {
       uploader
@@ -467,6 +543,13 @@ function schedule() {
   if (c.refreshHours > 0) {
     refreshTimer = setInterval(() => stats.refreshAll().catch(() => {}), c.refreshHours * 3600 * 1000);
   }
+  // Đa nền tảng: đăng các bài đến giờ (mỗi phút)
+  socialTimer = setInterval(() => {
+    social
+      .tick()
+      .then((r) => r.length && console.log(`Da nen tang: ${r.filter((x) => x.ok).length} bai da dang, ${r.filter((x) => !x.ok).length} loi`))
+      .catch((e) => console.error('Dang da nen tang loi:', e.message));
+  }, 60 * 1000);
   if (c.autoUploadMinutes > 0) {
     autoTimer = setInterval(() => {
       try {

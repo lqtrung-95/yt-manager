@@ -1822,3 +1822,13 @@ details summary {
     flex-wrap: wrap;
   }
 }
+/* ---------- Đa nền tảng ---------- */
+.pf-dot { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 800; flex: none; }
+.social-acc { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.social-keys { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+.social-keys code { user-select: all; }
+.grid-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.grid-keys label, .social-caps label { display: flex; flex-direction: column; gap: 4px; }
+.social-editor { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
+.social-caps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-top: 10px; }
+@media (max-width: 900px) { .social-acc, .grid-keys { grid-template-columns: 1fr; } }

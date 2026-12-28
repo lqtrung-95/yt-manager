@@ -43,5 +43,12 @@ export const api = {
   markRelatedAttached: (id, attached = true) => request('POST', `/api/uploads/${id}/related-attached`, { attached }),
   markPinned: (id) => request('POST', `/api/uploads/${id}/pinned`, {}),
   pushExtras: (id) => request('POST', `/api/uploads/${id}/push-extras`, {}),
+  social: () => request('GET', '/api/social'),
+  socialConfig: (patch) => request('POST', '/api/social/config', patch),
+  socialLink: (body) => request('POST', '/api/social/link', body),
+  socialDisconnect: (platform) => request('POST', '/api/social/disconnect', { platform }),
+  socialPost: (body) => request('POST', '/api/social/post', body),
+  socialRetry: (id) => request('POST', `/api/social/posts/${id}/retry`, {}),
+  socialCancel: (id) => request('POST', `/api/social/posts/${id}/cancel`, {}),
   rejectMatch: (id, videoId) => request('POST', `/api/uploads/${id}/reject-match`, { videoId })
 };
