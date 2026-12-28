@@ -130,7 +130,7 @@ async function route(req, res) {
   // ---------- Đa nền tảng: đăng nhập Meta / TikTok ----------
   if (p === '/social/meta/start' || p === '/social/tiktok/start') {
     try {
-      const target = p.includes('meta') ? social.metaAuthUrl(PORT) : social.tiktokAuthUrl(PORT);
+      const target = p.includes('meta') ? social.metaAuthUrl(cfg.port) : social.tiktokAuthUrl(cfg.port);
       return send(res, 302, '', { Location: target });
     } catch (e) {
       return send(res, 400, socialPage('Chưa kết nối được', escapeHtml(e.message), false), { 'Content-Type': 'text/html; charset=utf-8' });
@@ -140,10 +140,10 @@ async function route(req, res) {
     try {
       const params = Object.fromEntries(url.searchParams);
       if (p.includes('meta')) {
-        const r = await social.metaCallback(params, PORT);
+        const r = await social.metaCallback(params, cfg.port);
         return send(res, 200, socialPage('Đã kết nối Facebook / Instagram', `Tài khoản ${escapeHtml(r.name)}: ${r.pages} Page, ${r.ig} tài khoản Instagram Business. Giờ gắn Page / Instagram cho từng kênh ở tab Đa nền tảng.`, true), { 'Content-Type': 'text/html; charset=utf-8' });
       }
-      const r = await social.tiktokCallback(params, PORT);
+      const r = await social.tiktokCallback(params, cfg.port);
       return send(res, 200, socialPage('Đã kết nối TikTok', `Tài khoản ${escapeHtml(r.name)}. Giờ gắn tài khoản này cho kênh ở tab Đa nền tảng.`, true), { 'Content-Type': 'text/html; charset=utf-8' });
     } catch (e) {
       return send(res, 400, socialPage('Kết nối thất bại', escapeHtml(e.message), false), { 'Content-Type': 'text/html; charset=utf-8' });
@@ -469,11 +469,11 @@ async function route(req, res) {
   // ---------- Đa nền tảng ----------
   if (p === '/api/social' && m === 'GET') {
     if (!uploader.getLastScan()) await uploader.scan();
-    return send(res, 200, { config: social.publicView(PORT), items: social.candidates(), posts: social.listPosts(), log: social.readLog().slice(0, 50) });
+    return send(res, 200, { config: social.publicView(cfg.port), items: social.candidates(), posts: social.listPosts(), log: social.readLog().slice(0, 50) });
   }
   if (p === '/api/social/config' && m === 'POST') {
     social.updateConfig(await readBody(req));
-    return send(res, 200, social.publicView(PORT));
+    return send(res, 200, social.publicView(cfg.port));
   }
   if (p === '/api/social/link' && m === 'POST') {
     const body = await readBody(req);
