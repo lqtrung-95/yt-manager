@@ -239,4 +239,15 @@ Google Cloud project: `crown-clothing-60347` (YouTube Data API v3 + YouTube Anal
 }
 ```
 
+**Video dài và giới hạn độ dài:** trước khi đăng, tool đọc độ dài / khung hình / dung lượng của file và báo ngay ở từng nền tảng (✗ = sẽ bị từ chối nên không cho chọn, ⚠ = vẫn đăng được nhưng nên biết):
+
+| Nơi đăng | Nhận |
+|---|---|
+| Facebook Reel | 3 giây – 90 giây |
+| Facebook video thường | video dài được (Meta có thể từ chối trên 40 phút), tối đa 10 GB - tải chia nhỏ, rớt mạng tự gửi tiếp |
+| Instagram Reels | 3 giây – 15 phút, tối đa 300 MB (trên 90 giây không hiện ở mục Reels) |
+| TikTok | 3 giây – mức tối đa của tài khoản (thường 3–10 phút; tool tự học từ TikTok khi Đăng thẳng), tối đa 4 GB |
+
+Video dài: đăng Facebook dạng *Video thường*; Instagram / TikTok nên đăng Short hoặc bản cắt dọc (`"social": { "video": "ban-cat.mp4" }`). Facebook video dùng Resumable Upload (cần App ID + đã kết nối Facebook); token đăng nhập Facebook hết hạn sau ~60 ngày thì bấm Kết nối lại.
+
 Giới hạn qua API: Instagram 50 bài / 24 giờ, Facebook Reels 30 bài / 24 giờ. Token lưu ở `data/social.json` - không chia sẻ thư mục `data`.

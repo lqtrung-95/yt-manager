@@ -19,6 +19,15 @@ const POST_ST = {
   cancelled: ['Đã huỷ', '']
 };
 
+function fmtDur(sec) {
+  if (sec == null) return '?';
+  const s = Math.round(sec);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
+}
+
 function fmtTime(iso) {
   if (!iso) return 'Ngay';
   const d = new Date(iso);
@@ -266,9 +275,13 @@ function Setup({ cfg, channels, reload }) {
 function ItemEditor({ item, onDone, onClose }) {
   const avail = PFS.filter((pf) => item.targets[pf]);
   const already = new Set(item.posts.filter((p) => !['error', 'cancelled'].includes(p.status)).map((p) => p.platform));
-  const [sel, setSel] = useState(avail.filter((pf) => !already.has(pf)));
-  const [caps, setCaps] = useState({ facebook: item.captions.facebook, instagram: item.captions.instagram, tiktok: item.captions.tiktok, fbTitle: item.captions.fbTitle });
+  const ck = item.checks || {};
   const [fbKind, setFbKind] = useState(item.captions.fbKind);
+  // kết quả kiểm tra độ dài / dung lượng theo nền tảng (Facebook đổi theo kiểu Reel / Video thường)
+  const checkOf = (pf, kind = fbKind) => (pf === 'facebook' ? (kind === 'reel' ? ck.facebookReel : ck.facebookVideo) || ck.facebook : ck[pf]) || { problems: [], warnings: [] };
+  const blocked = (pf) => checkOf(pf).problems.length > 0;
+  const [sel, setSel] = useState(avail.filter((pf) => !already.has(pf) && !(checkOf(pf, item.captions.fbKind).problems.length > 0)));
+  const [caps, setCaps] = useState({ facebook: item.captions.facebook, instagram: item.captions.instagram, tiktok: item.captions.tiktok, fbTitle: item.captions.fbTitle });
   const [when, setWhen] = useState(item.publishAt && new Date(item.publishAt) > new Date() ? 'youtube' : 'now');
   const [at, setAt] = useState(localInput(item.publishAt));
   const [busy, setBusy] = useState(false);
@@ -301,7 +314,7 @@ function ItemEditor({ item, onDone, onClose }) {
           <label key={pf} className={`small ${item.targets[pf] ? '' : 'muted'}`}>
             <input
               type="checkbox"
-              disabled={!item.targets[pf] || already.has(pf)}
+              disabled={!item.targets[pf] || already.has(pf) || blocked(pf)}
               checked={sel.includes(pf)}
               onChange={(e) => setSel(e.target.checked ? [...sel, pf] : sel.filter((x) => x !== pf))}
             />{' '}
@@ -310,6 +323,31 @@ function ItemEditor({ item, onDone, onClose }) {
           </label>
         ))}
       </div>
+      {ck.instagram && ck.instagram.info && (
+        <div className="muted small" style={{ marginTop: 4 }}>
+          Video: {fmtDur(ck.instagram.info.duration)}
+          {ck.instagram.info.width ? ` · ${ck.instagram.info.width}×${ck.instagram.info.height}${ck.instagram.info.height > ck.instagram.info.width ? ' (dọc)' : ' (ngang)'}` : ''} · {Math.round(ck.instagram.info.size / 1048576)} MB
+        </div>
+      )}
+      {avail.map((pf) => {
+        const c = checkOf(pf);
+        if (!c.problems.length && !c.warnings.length) return null;
+        return (
+          <div key={pf} className="small" style={{ marginTop: 4 }}>
+            <PfDot pf={pf} />{' '}
+            {c.problems.map((m) => (
+              <span key={m} className="err">
+                ✗ {m}.{' '}
+              </span>
+            ))}
+            {c.warnings.map((m) => (
+              <span key={m} className="warn-text">
+                ⚠ {m}.{' '}
+              </span>
+            ))}
+          </div>
+        );
+      })}
       {!item.cleanVideo && (
         <div className="warn-text small" style={{ marginTop: 6 }}>
           Đang dùng file video của YouTube. Nếu clip có chữ "Subscribe"/logo YouTube, hãy xuất bản sạch rồi ghi <code>"social": {'{'} "video": "ten-file.mp4" {'}'}</code> trong upload.json.
@@ -319,7 +357,7 @@ function ItemEditor({ item, onDone, onClose }) {
         <div className="row small" style={{ marginTop: 8 }}>
           Facebook đăng dạng:{' '}
           <span className="seg">
-            <button className={fbKind === 'reel' ? 'on' : ''} onClick={() => setFbKind('reel')}>
+            <button className={fbKind === 'reel' ? 'on' : ''} onClick={() => { setFbKind('reel'); if (checkOf('facebook', 'reel').problems.length) setErr('Video dài hơn 90 giây không đăng Reel được - để "Video thường".'); }}>
               Reel (dọc, ≤ 90 giây)
             </button>
             <button className={fbKind === 'video' ? 'on' : ''} onClick={() => setFbKind('video')}>
@@ -359,7 +397,7 @@ function ItemEditor({ item, onDone, onClose }) {
         </label>
       </div>
       <div className="row" style={{ marginTop: 10 }}>
-        <button className="btn" disabled={busy || !sel.length} onClick={go}>
+        <button className="btn" disabled={busy || !sel.length || sel.some(blocked)} onClick={go}>
           {busy ? 'Đang tạo…' : when === 'now' ? `Đăng lên ${sel.length} nền tảng` : `Hẹn đăng ${sel.length} nền tảng`}
         </button>
         <button className="btn ghost" onClick={onClose}>
