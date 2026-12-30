@@ -261,6 +261,8 @@ function CaptionsTopRow({ j, reload, setErr }) {
   const [report, setReport] = useState(null);
   const [exp, setExp] = useState(null);
   if (!j.captionsTop || !j.result || !j.result.videoId || !j.captions.length) return null;
+  // còn thứ tiếng chưa lên kênh → dòng "Đẩy N phụ đề" lo (tool tự đẩy bản lên trên), chưa cần nhắc ở đây
+  if (j.captions.some((c) => !(j.result.captionsPushed || []).includes(c.language))) return null;
   if (j.result.captionsTopAt && !report) return <div className="small match ok">✓ Phụ đề CC đã ở phía trên video{j.result.captionsTopManual ? ' (up tay)' : ''}</div>;
   async function act(fn, after) {
     setBusy(true);
