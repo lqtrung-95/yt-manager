@@ -199,7 +199,7 @@ yt-manager/
 
 Google Cloud project: `crown-clothing-60347` (YouTube Data API v3 + YouTube Analytics API, OAuth client Desktop “YouTube Manager Desktop”).
 
-## Đa nền tảng: Facebook, Instagram, TikTok (tab “Đa nền tảng”)
+## Đa nền tảng: Facebook, Instagram, TikTok, Bluesky (tab “Đa nền tảng”)
 
 Đăng chính các video trong tab Upload lên Facebook Page (Reels hoặc video thường), Instagram (Reels) và TikTok. Có thể đăng từng video (sửa chữ riêng cho từng nơi) hoặc tick nhiều video rồi bấm **Đăng lên mọi nền tảng** (cùng giờ YouTube).
 
@@ -225,6 +225,8 @@ Google Cloud project: `crown-clothing-60347` (YouTube Data API v3 + YouTube Anal
 }
 ```
 
+**Bluesky:** không cần tạo app. Trong Bluesky vào *Settings → Privacy and security → App passwords → Add App Password*, chép mật khẩu dạng `xxxx-xxxx-xxxx-xxxx`, rồi ở tab Đa nền tảng nhập handle (vd `learnjapanese.bsky.social`) + App password → *Kết nối Bluesky* (không dùng mật khẩu chính; muốn thu hồi thì xoá App password đó trong Bluesky). Gắn tài khoản cho kênh ở cột *Bluesky*. Bài Bluesky gồm video + chữ ngắn (tối đa 300 ký tự: tiêu đề + 3 hashtag, link và hashtag bấm được) + **phụ đề VTT của mọi thứ tiếng trong tập** (tối đa 20 file, mỗi file 20 KB). Không có hẹn giờ qua API nên tool đăng khi tới giờ (tool phải đang mở). Chữ riêng: `"social": { "bluesky": { "caption": "..." } }`.
+
 **Video dài và giới hạn độ dài:** trước khi đăng, tool đọc độ dài / khung hình / dung lượng của file và báo ngay ở từng nền tảng (✗ = sẽ bị từ chối nên không cho chọn, ⚠ = vẫn đăng được nhưng nên biết):
 
 | Nơi đăng | Nhận |
@@ -232,6 +234,7 @@ Google Cloud project: `crown-clothing-60347` (YouTube Data API v3 + YouTube Anal
 | Facebook Reel | 3 giây – 90 giây |
 | Facebook video thường | video dài được (Meta có thể từ chối trên 40 phút), tối đa 10 GB - tải chia nhỏ, rớt mạng tự gửi tiếp |
 | Instagram Reels | 3 giây – 15 phút, tối đa 300 MB (trên 90 giây không hiện ở mục Reels) |
+| Bluesky | tối đa 10 phút, 300 MB |
 | TikTok | 3 giây – mức tối đa của tài khoản (thường 3–10 phút; tool tự học từ TikTok khi Đăng thẳng), tối đa 4 GB |
 
 Video dài: đăng Facebook dạng *Video thường*; Instagram / TikTok nên đăng Short hoặc bản cắt dọc (`"social": { "video": "ban-cat.mp4" }`). Facebook video dùng Resumable Upload (cần App ID + đã kết nối Facebook); token đăng nhập Facebook hết hạn sau ~60 ngày thì bấm Kết nối lại.

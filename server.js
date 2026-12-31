@@ -483,6 +483,17 @@ async function route(req, res) {
       return send(res, 400, { error: e.message });
     }
   }
+  if (p === '/api/social/bluesky/connect' && m === 'POST') {
+    try {
+      return send(res, 200, await social.connectBluesky(await readBody(req)));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  if (p === '/api/social/bluesky/remove' && m === 'POST') {
+    social.removeBluesky((await readBody(req)).did);
+    return send(res, 200, { ok: true });
+  }
   if (p === '/api/social/disconnect' && m === 'POST') {
     social.disconnect((await readBody(req)).platform);
     return send(res, 200, { ok: true });

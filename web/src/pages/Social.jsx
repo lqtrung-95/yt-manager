@@ -6,9 +6,10 @@ import { Banner } from '../components/ui';
 const PF = {
   facebook: { label: 'Facebook', icon: 'f', color: '#1877f2' },
   instagram: { label: 'Instagram', icon: '◎', color: '#d62976' },
-  tiktok: { label: 'TikTok', icon: '♪', color: '#111' }
+  tiktok: { label: 'TikTok', icon: '♪', color: '#111' },
+  bluesky: { label: 'Bluesky', icon: '🦋', color: '#1185fe' }
 };
-const PFS = ['facebook', 'instagram', 'tiktok'];
+const PFS = ['facebook', 'instagram', 'tiktok', 'bluesky'];
 
 const POST_ST = {
   scheduled: ['Đã hẹn', 'st-queued'],
@@ -57,6 +58,9 @@ function Setup({ cfg, channels, reload }) {
   const [ttSecret, setTtSecret] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [bsHandle, setBsHandle] = useState('');
+  const [bsPass, setBsPass] = useState('');
+  const [bsBusy, setBsBusy] = useState(false);
   const [open, setOpen] = useState(!cfg.meta.connected && !cfg.tiktok.accounts.length);
 
   async function saveKeys() {
@@ -85,6 +89,22 @@ function Setup({ cfg, channels, reload }) {
       setErr(e.message);
     }
   }
+  async function bskyConnect() {
+    setErr('');
+    setMsg('');
+    setBsBusy(true);
+    try {
+      const r = await api.blueskyConnect({ handle: bsHandle, appPassword: bsPass });
+      setBsPass('');
+      setBsHandle('');
+      setMsg(`Đã kết nối Bluesky @${r.handle}.`);
+      reload();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBsBusy(false);
+    }
+  }
   async function disconnect(platform) {
     if (!window.confirm('Ngắt kết nối? Token đã lưu sẽ bị xoá (App ID / key vẫn giữ).')) return;
     await api.socialDisconnect(platform);
@@ -94,6 +114,7 @@ function Setup({ cfg, channels, reload }) {
   const pages = cfg.meta.pages || [];
   const igs = pages.filter((p) => p.ig);
   const tts = cfg.tiktok.accounts || [];
+  const bsks = (cfg.bluesky && cfg.bluesky.accounts) || [];
 
   return (
     <>
@@ -167,6 +188,36 @@ function Setup({ cfg, channels, reload }) {
             )}
           </div>
         </div>
+        <div style={{ marginTop: 14 }}>
+          <div className="row">
+            <PfDot pf="bluesky" on={bsks.length > 0} />
+            <b>Bluesky</b>
+            <span className="small muted">{bsks.length ? bsks.map((a) => '@' + a.handle).join(', ') : 'Chưa kết nối'}</span>
+            {bsks.map((a) => (
+              <button
+                key={a.did}
+                className="btn ghost small"
+                onClick={async () => {
+                  if (!window.confirm(`Ngắt @${a.handle}?`)) return;
+                  await api.blueskyRemove(a.did);
+                  reload();
+                }}
+              >
+                Ngắt @{a.handle}
+              </button>
+            ))}
+          </div>
+          <div className="row small" style={{ marginTop: 6, flexWrap: 'wrap', gap: 6 }}>
+            <input placeholder="handle, vd learnjapanese.bsky.social" value={bsHandle} onChange={(e) => setBsHandle(e.target.value)} style={{ width: 260 }} />
+            <input type="password" placeholder="App password xxxx-xxxx-xxxx-xxxx" value={bsPass} onChange={(e) => setBsPass(e.target.value)} style={{ width: 240 }} />
+            <button className="btn small" disabled={bsBusy || !bsHandle || !bsPass} onClick={bskyConnect}>
+              {bsBusy ? 'Đang kết nối…' : bsks.length ? '+ Thêm tài khoản' : 'Kết nối Bluesky'}
+            </button>
+          </div>
+          <div className="small muted" style={{ marginTop: 4 }}>
+            Dùng <b>App password</b> (Bluesky → Settings → Privacy and security → App passwords → Add), không dùng mật khẩu chính. Video tối đa 10 phút / 300 MB, kèm phụ đề các thứ tiếng của tập.
+          </div>
+        </div>
         {open && (
           <div className="social-keys">
             <p className="small muted">
@@ -220,6 +271,7 @@ function Setup({ cfg, channels, reload }) {
                 <th>Kênh</th>
                 <th>Facebook Page</th>
                 <th>Instagram</th>
+                <th>Bluesky</th>
                 <th>TikTok</th>
               </tr>
             </thead>
@@ -245,6 +297,16 @@ function Setup({ cfg, channels, reload }) {
                         {igs.map((p) => (
                           <option key={p.ig.id} value={p.ig.id}>
                             @{p.ig.username || p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select value={l.bluesky || ''} onChange={(e) => link(ch.id, 'bluesky', e.target.value)} disabled={!bsks.length}>
+                        <option value="">—</option>
+                        {bsks.map((a) => (
+                          <option key={a.did} value={a.did}>
+                            @{a.handle}
                           </option>
                         ))}
                       </select>
@@ -281,7 +343,7 @@ function ItemEditor({ item, onDone, onClose }) {
   const checkOf = (pf, kind = fbKind) => (pf === 'facebook' ? (kind === 'reel' ? ck.facebookReel : ck.facebookVideo) || ck.facebook : ck[pf]) || { problems: [], warnings: [] };
   const blocked = (pf) => checkOf(pf).problems.length > 0;
   const [sel, setSel] = useState(avail.filter((pf) => !already.has(pf) && !(checkOf(pf, item.captions.fbKind).problems.length > 0)));
-  const [caps, setCaps] = useState({ facebook: item.captions.facebook, instagram: item.captions.instagram, tiktok: item.captions.tiktok, fbTitle: item.captions.fbTitle });
+  const [caps, setCaps] = useState({ facebook: item.captions.facebook, instagram: item.captions.instagram, tiktok: item.captions.tiktok, bluesky: item.captions.bluesky || '', fbTitle: item.captions.fbTitle });
   const [when, setWhen] = useState(item.publishAt && new Date(item.publishAt) > new Date() ? 'youtube' : 'now');
   const [at, setAt] = useState(localInput(item.publishAt));
   const [busy, setBusy] = useState(false);
@@ -445,7 +507,7 @@ export default function Social({ channels }) {
 
   if (!data) return <div className="page">{err ? <Banner kind="error">{err}</Banner> : 'Đang tải…'}</div>;
   const cfg = data.config;
-  const linkedChannels = new Set(Object.entries(cfg.links).filter(([, l]) => l.facebook || l.instagram || l.tiktok).map(([k]) => k));
+  const linkedChannels = new Set(Object.entries(cfg.links).filter(([, l]) => l.facebook || l.instagram || l.tiktok || l.bluesky).map(([k]) => k));
 
   // 1 click: mọi tập đã chọn → mọi nền tảng đã gắn, cùng giờ YouTube (hoặc ngay nếu đã qua)
   async function oneClick() {
