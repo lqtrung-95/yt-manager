@@ -7,9 +7,10 @@ const PF = {
   facebook: { label: 'Facebook', icon: 'f', color: '#1877f2' },
   instagram: { label: 'Instagram', icon: '◎', color: '#d62976' },
   tiktok: { label: 'TikTok', icon: '♪', color: '#111' },
-  bluesky: { label: 'Bluesky', icon: '🦋', color: '#1185fe' }
+  bluesky: { label: 'Bluesky', icon: '🦋', color: '#1185fe' },
+  threads: { label: 'Threads', icon: '@', color: '#000' }
 };
-const PFS = ['facebook', 'instagram', 'tiktok', 'bluesky'];
+const PFS = ['facebook', 'instagram', 'tiktok', 'bluesky', 'threads'];
 
 const POST_ST = {
   scheduled: ['Đã hẹn', 'st-queued'],
@@ -58,6 +59,10 @@ function Setup({ cfg, channels, reload }) {
   const [ttSecret, setTtSecret] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [thId, setThId] = useState('');
+  const [thSecret, setThSecret] = useState('');
+  const [thUrl, setThUrl] = useState('');
+  const [thStarted, setThStarted] = useState(false);
   const [bsHandle, setBsHandle] = useState('');
   const [bsPass, setBsPass] = useState('');
   const [bsBusy, setBsBusy] = useState(false);
@@ -89,6 +94,30 @@ function Setup({ cfg, channels, reload }) {
       setErr(e.message);
     }
   }
+  async function threadsKeys() {
+    setErr('');
+    try {
+      await api.socialConfig({ threads: { appId: thId, appSecret: thSecret } });
+      setThSecret('');
+      setMsg('Đã lưu khoá Threads.');
+      reload();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+  async function threadsFinish() {
+    setErr('');
+    setMsg('');
+    try {
+      const r = await api.threadsFinish(thUrl);
+      setThUrl('');
+      setThStarted(false);
+      setMsg(`Đã kết nối Threads @${r.username}.`);
+      reload();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
   async function bskyConnect() {
     setErr('');
     setMsg('');
@@ -115,6 +144,8 @@ function Setup({ cfg, channels, reload }) {
   const igs = pages.filter((p) => p.ig);
   const tts = cfg.tiktok.accounts || [];
   const bsks = (cfg.bluesky && cfg.bluesky.accounts) || [];
+  const thr = cfg.threads || { accounts: [] };
+  const ths = thr.accounts || [];
 
   return (
     <>
@@ -186,6 +217,59 @@ function Setup({ cfg, channels, reload }) {
             {cfg.tiktok.mode === 'direct' && !cfg.tiktok.audited && (
               <div className="warn-text small">App TikTok chưa được duyệt thì bài đăng thẳng luôn ở chế độ riêng tư (chỉ mình bạn xem) và không tự công khai sau khi duyệt.</div>
             )}
+          </div>
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <div className="row">
+            <PfDot pf="threads" on={ths.length > 0} />
+            <b>Threads</b>
+            <span className="small muted">{ths.length ? ths.map((a) => '@' + a.username).join(', ') : 'Chưa kết nối'}</span>
+            {ths.map((a) => (
+              <button
+                key={a.userId}
+                className="btn ghost small"
+                onClick={async () => {
+                  if (!window.confirm(`Ngắt @${a.username}?`)) return;
+                  await api.threadsRemove(a.userId);
+                  reload();
+                }}
+              >
+                Ngắt @{a.username}
+              </button>
+            ))}
+          </div>
+          {(!thr.appId || !thr.hasSecret) && (
+            <div className="row small" style={{ marginTop: 6, flexWrap: 'wrap', gap: 6 }}>
+              <input placeholder="Threads App ID" value={thId} onChange={(e) => setThId(e.target.value)} style={{ width: 200 }} />
+              <input type="password" placeholder="Threads App secret" value={thSecret} onChange={(e) => setThSecret(e.target.value)} style={{ width: 220 }} />
+              <button className="btn small" disabled={!thId || !thSecret} onClick={threadsKeys}>
+                Lưu khoá Threads
+              </button>
+            </div>
+          )}
+          {thr.appId && thr.hasSecret && (
+            <div className="small" style={{ marginTop: 6 }}>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <span>1.</span>
+                <a className="btn small" href="/social/threads/start" target="_blank" rel="noreferrer" onClick={() => setThStarted(true)}>
+                  {ths.length ? '+ Thêm / kết nối lại Threads' : 'Mở trang đăng nhập Threads'}
+                </a>
+                <span className="muted">→ đăng nhập, bấm Cho phép. Trình duyệt sẽ báo "không kết nối được localhost" - bình thường.</span>
+              </div>
+              {(thStarted || thUrl) && (
+                <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                  <span>2.</span>
+                  <input placeholder="Dán địa chỉ trên thanh địa chỉ: https://localhost/threads-callback?code=..." value={thUrl} onChange={(e) => setThUrl(e.target.value)} style={{ width: 480 }} />
+                  <button className="btn small" disabled={!thUrl} onClick={threadsFinish}>
+                    Hoàn tất
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="small muted" style={{ marginTop: 4 }}>
+            Đăng bài chữ + link YouTube (Threads tự hiện khung xem trước có thumbnail) khi video YouTube đã công khai. Cần app riêng ở developers.facebook.com với use case <b>Access the Threads API</b>, Redirect Callback URL:{' '}
+            <code>{thr.redirect}</code>.
           </div>
         </div>
         <div style={{ marginTop: 14 }}>
@@ -272,6 +356,7 @@ function Setup({ cfg, channels, reload }) {
                 <th>Facebook Page</th>
                 <th>Instagram</th>
                 <th>Bluesky</th>
+                <th>Threads</th>
                 <th>TikTok</th>
               </tr>
             </thead>
@@ -312,6 +397,16 @@ function Setup({ cfg, channels, reload }) {
                       </select>
                     </td>
                     <td>
+                      <select value={l.threads || ''} onChange={(e) => link(ch.id, 'threads', e.target.value)} disabled={!ths.length}>
+                        <option value="">—</option>
+                        {ths.map((a) => (
+                          <option key={a.userId} value={a.userId}>
+                            @{a.username}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
                       <select value={l.tiktok || ''} onChange={(e) => link(ch.id, 'tiktok', e.target.value)} disabled={!tts.length}>
                         <option value="">—</option>
                         {tts.map((a) => (
@@ -343,7 +438,7 @@ function ItemEditor({ item, onDone, onClose }) {
   const checkOf = (pf, kind = fbKind) => (pf === 'facebook' ? (kind === 'reel' ? ck.facebookReel : ck.facebookVideo) || ck.facebook : ck[pf]) || { problems: [], warnings: [] };
   const blocked = (pf) => checkOf(pf).problems.length > 0;
   const [sel, setSel] = useState(avail.filter((pf) => !already.has(pf) && !(checkOf(pf, item.captions.fbKind).problems.length > 0)));
-  const [caps, setCaps] = useState({ facebook: item.captions.facebook, instagram: item.captions.instagram, tiktok: item.captions.tiktok, bluesky: item.captions.bluesky || '', fbTitle: item.captions.fbTitle });
+  const [caps, setCaps] = useState({ facebook: item.captions.facebook, instagram: item.captions.instagram, tiktok: item.captions.tiktok, bluesky: item.captions.bluesky || '', threads: item.captions.threads || '', threadsTopic: item.captions.threadsTopic || '', fbTitle: item.captions.fbTitle });
   const [when, setWhen] = useState(item.publishAt && new Date(item.publishAt) > new Date() ? 'youtube' : 'now');
   const [at, setAt] = useState(localInput(item.publishAt));
   const [busy, setBusy] = useState(false);
@@ -440,6 +535,12 @@ function ItemEditor({ item, onDone, onClose }) {
               )}
             </span>
             {pf === 'facebook' && fbKind === 'video' && <input value={caps.fbTitle} onChange={(e) => setCaps({ ...caps, fbTitle: e.target.value })} placeholder="Tiêu đề video Facebook" />}
+            {pf === 'threads' && (
+              <span className="muted small">
+                Link YouTube tự thêm cuối bài lúc đăng. Chủ đề:{' '}
+                <input value={caps.threadsTopic} onChange={(e) => setCaps({ ...caps, threadsTopic: e.target.value })} placeholder="vd LearnChinese" style={{ width: 160 }} />
+              </span>
+            )}
             <textarea rows={pf === 'tiktok' ? 3 : 5} value={caps[pf]} onChange={(e) => setCaps({ ...caps, [pf]: e.target.value })} />
           </label>
         ))}
@@ -507,7 +608,7 @@ export default function Social({ channels }) {
 
   if (!data) return <div className="page">{err ? <Banner kind="error">{err}</Banner> : 'Đang tải…'}</div>;
   const cfg = data.config;
-  const linkedChannels = new Set(Object.entries(cfg.links).filter(([, l]) => l.facebook || l.instagram || l.tiktok || l.bluesky).map(([k]) => k));
+  const linkedChannels = new Set(Object.entries(cfg.links).filter(([, l]) => l.facebook || l.instagram || l.tiktok || l.bluesky || l.threads).map(([k]) => k));
 
   // 1 click: mọi tập đã chọn → mọi nền tảng đã gắn, cùng giờ YouTube (hoặc ngay nếu đã qua)
   async function oneClick() {

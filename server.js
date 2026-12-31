@@ -483,6 +483,24 @@ async function route(req, res) {
       return send(res, 400, { error: e.message });
     }
   }
+  if (p === '/social/threads/start') {
+    try {
+      return send(res, 302, '', { Location: social.threadsAuthUrl() });
+    } catch (e) {
+      return send(res, 400, socialPage('Chưa kết nối được', escapeHtml(e.message), false), { 'Content-Type': 'text/html; charset=utf-8' });
+    }
+  }
+  if (p === '/api/social/threads/finish' && m === 'POST') {
+    try {
+      return send(res, 200, await social.threadsFinish((await readBody(req)).url));
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+  if (p === '/api/social/threads/remove' && m === 'POST') {
+    social.removeThreads((await readBody(req)).userId);
+    return send(res, 200, { ok: true });
+  }
   if (p === '/api/social/bluesky/connect' && m === 'POST') {
     try {
       return send(res, 200, await social.connectBluesky(await readBody(req)));
