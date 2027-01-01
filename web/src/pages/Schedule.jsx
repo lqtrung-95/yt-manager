@@ -267,8 +267,24 @@ export default function Schedule() {
                       {sending[t.jobId] ? 'Đang đưa vào hàng upload…' : 'Upload lại'}
                     </button>
                   )}
+                  {t.kind === 'stuck' && t.jobId && (
+                    <button
+                      className="btn small"
+                      title="Bạn cố ý để video này riêng tư (vd video lỗi đã ẩn) - thôi nhắc"
+                      onClick={async () => {
+                        try {
+                          await api.dismissBroken(t.jobId);
+                          setData((d) => ({ ...d, tasks: d.tasks.filter((x) => x !== t) }));
+                        } catch (e) {
+                          setErr(e.message);
+                        }
+                      }}
+                    >
+                      Ẩn
+                    </button>
+                  )}
                   {t.kind === 'broken' && t.jobId && <BrokenFix t={t} setErr={setErr} remove={() => setData((d) => ({ ...d, tasks: d.tasks.filter((x) => x !== t) }))} />}
-                  {!['unlinked', 'broken', 'related'].includes(t.kind) && (t.jobId || t.suggest) && !t.pinUrl && (
+                  {!['unlinked', 'broken', 'related', 'stuck'].includes(t.kind) && (t.jobId || t.suggest) && !t.pinUrl && (
                     <a
                       className="btn small"
                       href={`#/uploads?channel=${encodeURIComponent(t.channelId || '')}${t.jobId || (t.suggest && t.suggest.jobId) ? `&job=${t.jobId || t.suggest.jobId}` : ''}`}
