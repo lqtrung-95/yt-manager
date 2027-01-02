@@ -835,6 +835,11 @@ export default function Social({ channels }) {
                             Đăng lại
                           </button>
                         )}
+                        {['scheduled', 'error', 'cancelled'].includes(p.status) && (
+                          <button className="btn ghost small" title="Bạn đã tự đăng bài này trên app / web: đánh dấu Đã đăng để tool thôi thử" onClick={() => api.socialManual(p.id).then(load)}>
+                            Đã đăng tay
+                          </button>
+                        )}
                         {['scheduled', 'error'].includes(p.status) && (
                           <button className="btn ghost small" onClick={() => api.socialCancel(p.id).then(load)}>
                             Huỷ

@@ -54,5 +54,6 @@ export const api = {
   socialPost: (body) => request('POST', '/api/social/post', body),
   socialRetry: (id) => request('POST', `/api/social/posts/${id}/retry`, {}),
   socialCancel: (id) => request('POST', `/api/social/posts/${id}/cancel`, {}),
+  socialManual: (id) => request('POST', `/api/social/posts/${id}/manual`, {}),
   rejectMatch: (id, videoId) => request('POST', `/api/uploads/${id}/reject-match`, { videoId })
 };
