@@ -10,7 +10,9 @@ const PF = {
   bluesky: { label: 'Bluesky', icon: '🦋', color: '#1185fe' },
   threads: { label: 'Threads', icon: '@', color: '#000' }
 };
-const PFS = ['facebook', 'instagram', 'tiktok', 'bluesky', 'threads'];
+// Bluesky / Threads tạm ẩn (code vẫn giữ) - bật lại: đổi SHOW_EXTRA thành true
+const SHOW_EXTRA = false;
+const PFS = ['facebook', 'instagram', 'tiktok', ...(SHOW_EXTRA ? ['bluesky', 'threads'] : [])];
 
 const POST_ST = {
   scheduled: ['Đã hẹn', 'st-queued'],
@@ -219,6 +221,8 @@ function Setup({ cfg, channels, reload }) {
             )}
           </div>
         </div>
+        {SHOW_EXTRA && (
+          <>
         <div style={{ marginTop: 14 }}>
           <div className="row">
             <PfDot pf="threads" on={ths.length > 0} />
@@ -302,6 +306,8 @@ function Setup({ cfg, channels, reload }) {
             Dùng <b>App password</b> (Bluesky → Settings → Privacy and security → App passwords → Add), không dùng mật khẩu chính. Video tối đa 10 phút / 300 MB, kèm phụ đề các thứ tiếng của tập.
           </div>
         </div>
+          </>
+        )}
         {open && (
           <div className="social-keys">
             <p className="small muted">
@@ -355,8 +361,8 @@ function Setup({ cfg, channels, reload }) {
                 <th>Kênh</th>
                 <th>Facebook Page</th>
                 <th>Instagram</th>
-                <th>Bluesky</th>
-                <th>Threads</th>
+                {SHOW_EXTRA && <th>Bluesky</th>}
+                {SHOW_EXTRA && <th>Threads</th>}
                 <th>TikTok</th>
               </tr>
             </thead>
@@ -386,6 +392,8 @@ function Setup({ cfg, channels, reload }) {
                         ))}
                       </select>
                     </td>
+                    {SHOW_EXTRA && (
+                      <>
                     <td>
                       <select value={l.bluesky || ''} onChange={(e) => link(ch.id, 'bluesky', e.target.value)} disabled={!bsks.length}>
                         <option value="">—</option>
@@ -406,6 +414,8 @@ function Setup({ cfg, channels, reload }) {
                         ))}
                       </select>
                     </td>
+                      </>
+                    )}
                     <td>
                       <select value={l.tiktok || ''} onChange={(e) => link(ch.id, 'tiktok', e.target.value)} disabled={!tts.length}>
                         <option value="">—</option>
@@ -581,6 +591,7 @@ export default function Social({ channels }) {
   const [openId, setOpenId] = useState(null);
   const [filter, setFilter] = useState('shorts');
   const [chFilter, setChFilter] = useState('');
+  const [showPosted, setShowPosted] = useState(false);
   const [picked, setPicked] = useState([]);
   const [msg, setMsg] = useState('');
 
@@ -598,17 +609,41 @@ export default function Social({ channels }) {
     return () => clearInterval(t);
   }, [load]);
 
-  const items = useMemo(() => {
+  // đã đăng xong = mọi nền tảng đang gắn với kênh đều có bài "Đã đăng" (hoặc Facebook đã hẹn sẵn)
+  const isPosted = (i) => {
+    const pfs = PFS.filter((pf) => i.targets[pf]);
+    if (!pfs.length) return false;
+    return pfs.every((pf) => {
+      const p = i.posts.filter((x) => x.platform === pf && x.status !== 'cancelled').slice(-1)[0];
+      return p && (p.status === 'done' || p.status === 'native-scheduled');
+    });
+  };
+  const base = useMemo(() => {
     if (!data) return [];
     return data.items
       .filter((i) => (filter === 'shorts' ? i.short : filter === 'long' ? !i.short : true))
-      .filter((i) => !chFilter || i.channelId === chFilter)
-      .sort((a, b) => String(b.publishAt || '').localeCompare(String(a.publishAt || '')));
+      .filter((i) => !chFilter || i.channelId === chFilter);
   }, [data, filter, chFilter]);
+  const postedCount = base.filter(isPosted).length;
+  // theo kênh → theo tập (S01E02…) → trong tập: video dài, rồi Short 1, 2, 3… → giờ YouTube
+  const items = useMemo(
+    () =>
+      base
+        .filter((i) => showPosted || !isPosted(i))
+        .sort(
+          (a, b) =>
+            String(a.channelTitle || '').localeCompare(String(b.channelTitle || '')) ||
+            (a.episode ? 0 : 1) - (b.episode ? 0 : 1) ||
+            String(a.episode || '').localeCompare(String(b.episode || '')) ||
+            (a.order || 0) - (b.order || 0) ||
+            String(a.publishAt || '').localeCompare(String(b.publishAt || ''))
+        ),
+    [base, showPosted]
+  );
 
   if (!data) return <div className="page">{err ? <Banner kind="error">{err}</Banner> : 'Đang tải…'}</div>;
   const cfg = data.config;
-  const linkedChannels = new Set(Object.entries(cfg.links).filter(([, l]) => l.facebook || l.instagram || l.tiktok || l.bluesky || l.threads).map(([k]) => k));
+  const linkedChannels = new Set(Object.entries(cfg.links).filter(([, l]) => l.facebook || l.instagram || l.tiktok || (SHOW_EXTRA && (l.bluesky || l.threads))).map(([k]) => k));
 
   // 1 click: mọi tập đã chọn → mọi nền tảng đã gắn, cùng giờ YouTube (hoặc ngay nếu đã qua)
   async function oneClick() {
@@ -646,6 +681,10 @@ export default function Social({ channels }) {
                 </button>
               ))}
             </span>
+            <label className="row small" style={{ gap: 4 }}>
+              <input type="checkbox" checked={showPosted} onChange={(e) => setShowPosted(e.target.checked)} />
+              Hiện video đã đăng{postedCount ? ` (${postedCount})` : ''}
+            </label>
             <select value={chFilter} onChange={(e) => setChFilter(e.target.value)}>
               <option value="">Mọi kênh đã gắn</option>
               {channels.filter((c) => linkedChannels.has(c.id)).map((c) => (
