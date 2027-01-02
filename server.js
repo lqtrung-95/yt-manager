@@ -531,10 +531,10 @@ async function route(req, res) {
       return send(res, 400, { error: e.message });
     }
   }
-  mm = p.match(/^\/api\/social\/posts\/(\w+)\/(cancel|retry)$/);
+  mm = p.match(/^\/api\/social\/posts\/(\w+)\/(cancel|retry|manual)$/);
   if (mm && m === 'POST') {
     try {
-      return send(res, 200, mm[2] === 'cancel' ? social.cancelPost(mm[1]) : social.retryPost(mm[1]));
+      return send(res, 200, mm[2] === 'cancel' ? social.cancelPost(mm[1]) : mm[2] === 'manual' ? social.markManual(mm[1]) : social.retryPost(mm[1]));
     } catch (e) {
       return send(res, 400, { error: e.message });
     }
